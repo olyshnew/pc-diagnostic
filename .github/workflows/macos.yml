@@ -4,7 +4,8 @@ on: [push]
 
 jobs:
   build:
-    runs-on: macos-13
+    runs-on: macos-latest
+
 
     steps:
       - name: Checkout code
