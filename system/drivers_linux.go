@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-// GetDriversInfo — загруженные модули ядра (Linux-аналог списка драйверов).
 func GetDriversInfo() string {
 	out, err := exec.Command("lsmod").Output()
 	if err != nil {

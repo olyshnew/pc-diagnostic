@@ -8,14 +8,6 @@ import (
 	"strings"
 )
 
-// DiagnosticResult структура для хранения результатов диагностики
-//type DiagnosticResult struct {
-//	Name  string
-//	Value string
-//	Error error
-//}
-
-// DiagnoseGPU получает информацию о видеокарте через lspci
 func DiagnoseGPU() DiagnosticResult {
 	result := DiagnosticResult{Name: "Видеокарта (Linux)"}
 
@@ -37,7 +29,7 @@ func DiagnoseGPU() DiagnosticResult {
 		}
 	}
 
-	if sb.Len() == 13 { // "Обнаруженные GPU:\n" — 13 символов
+	if sb.Len() == 13 {
 		sb.WriteString("  GPU не обнаружен\n")
 	}
 

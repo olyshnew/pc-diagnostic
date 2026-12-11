@@ -1,0 +1,22 @@
+name: Ubuntu CI
+
+on: [push]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v3
+        with:
+          go-version: '1.26'
+
+      - name: Build
+        run: go build -o pc-diagnostic .
+
+      - name: Run diagnostics
+        run: printf "C\n1\n1\nQ\nQ\nQ\nQ\nQ\nQ\n" | ./pc-diagnostic

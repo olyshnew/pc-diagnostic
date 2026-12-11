@@ -1,20 +1,18 @@
 package report
 
 import (
+	"bytes"
 	"encoding/csv"
 	"encoding/json"
-	"bytes"
 	"fmt"
 	"html/template"
 	"strings"
 )
 
-// Reporter — интерфейс для любого формата отчёта
 type Reporter interface {
 	Write(r Report) ([]byte, error)
 	Ext() string
 }
-// ---------- TXT ----------
 
 type TXTReporter struct{}
 
@@ -40,7 +38,6 @@ func (TXTReporter) Write(r Report) ([]byte, error) {
 
 	return []byte(b.String()), nil
 }
-// ---------- JSON ----------
 
 type JSONReporter struct{}
 
@@ -50,8 +47,6 @@ func (JSONReporter) Write(r Report) ([]byte, error) {
 	return json.MarshalIndent(r, "", "  ")
 }
 
-// ---------- CSV ----------
-
 type CSVReporter struct{}
 
 func (CSVReporter) Ext() string { return "csv" }
@@ -59,11 +54,10 @@ func (CSVReporter) Ext() string { return "csv" }
 func (CSVReporter) Write(r Report) ([]byte, error) {
 	var buf bytes.Buffer
 
-	// BOM, чтобы Excel корректно открыл кириллицу
 	buf.WriteString("\uFEFF")
 
 	w := csv.NewWriter(&buf)
-	w.Comma = ';' // Excel по умолчанию понимает точку с запятой
+	w.Comma = ';'
 
 	w.Write([]string{r.Title})
 	w.Write([]string{"Дата", r.Date})
@@ -82,8 +76,6 @@ func (CSVReporter) Write(r Report) ([]byte, error) {
 	}
 	return buf.Bytes(), nil
 }
-
-// ---------- HTML ----------
 
 type HTMLReporter struct{}
 

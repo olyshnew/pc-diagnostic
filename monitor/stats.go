@@ -8,7 +8,6 @@ import (
 	"github.com/shirou/gopsutil/v3/mem"
 )
 
-// Stats — структура для передачи метрик в JSON
 type Stats struct {
 	Timestamp   string    `json:"timestamp"`
 	CPUTotal    float64   `json:"cpu_total"`
@@ -22,15 +21,13 @@ type Stats struct {
 	CPUTemp     float64   `json:"cpu_temp"`
 }
 
-// Кэш температуры — обновляется в фоне каждые 5 секунд
 var (
-	cachedTemp     float64
-	tempMu         sync.Mutex
+	cachedTemp      float64
+	tempMu          sync.Mutex
 	tempInitialized bool
 )
 
 func init() {
-	// Фоновое обновление температуры
 	go func() {
 		for {
 			t := getCPUTempWindows()
@@ -43,7 +40,6 @@ func init() {
 	}()
 }
 
-// GetStats собирает текущие метрики системы
 func GetStats() Stats {
 	stats := Stats{
 		Timestamp: time.Now().Format("15:04:05"),
@@ -71,7 +67,6 @@ func GetStats() Stats {
 		stats.CPUTotal = cpuTotal[0]
 	}
 
-	// Берём температуру из кэша — мгновенно, без задержки
 	tempMu.Lock()
 	stats.CPUTemp = cachedTemp
 	tempMu.Unlock()

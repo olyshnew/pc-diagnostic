@@ -10,7 +10,6 @@ import (
 	"strings"
 )
 
-// GetDriversInfo получает информацию об установленных драйверах
 func GetDriversInfo() string {
 	cmd := exec.Command("powershell", "-NoProfile", "-Command",
 		`[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; `+

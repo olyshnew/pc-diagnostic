@@ -6,24 +6,47 @@ import (
 	"os"
 )
 
-// AppConfig структура конфигурации приложения
+type ThresholdsConfig struct {
+	CPUWarning    float64 `json:"cpu_warning"`
+	CPUCritical   float64 `json:"cpu_critical"`
+	RAMWarning    float64 `json:"ram_warning"`
+	RAMCritical   float64 `json:"ram_critical"`
+	TempWarning   float64 `json:"temp_warning"`
+	TempCritical  float64 `json:"temp_critical"`
+	SwapWarning   float64 `json:"swap_warning"`
+}
+
+type ScheduleConfig struct {
+	IntervalSeconds int `json:"interval_seconds"`
+}
+
+type WebConfig struct {
+	Login    string `json:"login"`
+	Password string `json:"password"`
+}
+
 type AppConfig struct {
-	ParallelExecution bool   `json:"parallel_execution"`
-	OutputFormat    string `json:"output_format"`
-	OutputFile      string `json:"output_file"`
-	Mode string `json:"mode"`
+	Thresholds ThresholdsConfig `json:"thresholds"`
+	Schedule   ScheduleConfig   `json:"schedule"`
+	Web        WebConfig        `json:"web"`
 }
 
-// Default конфигурация по умолчанию
 var Default = AppConfig{
-	ParallelExecution: true,
-	OutputFormat:    "text",
-	OutputFile:      "diagnostic_report.txt",
+	Thresholds: ThresholdsConfig{
+		CPUWarning:   70,
+		CPUCritical:  90,
+		RAMWarning:   70,
+		RAMCritical:  90,
+		TempWarning:  70,
+		TempCritical: 85,
+		SwapWarning:  50,
+	},
+	Schedule: ScheduleConfig{
+		IntervalSeconds: 60,
+	},
 }
 
-// LoadFromFile загружает конфигурацию из JSON‑файла
 func LoadFromFile(filename string) (AppConfig, error) {
-	// Проверяем существование файла
 	if _, err := os.Stat(filename); os.IsNotExist(err) {
 		return Default, fmt.Errorf("файл конфигурации не найден: %s. Используется конфигурация по умолчанию", filename)
 	}
@@ -34,31 +57,39 @@ func LoadFromFile(filename string) (AppConfig, error) {
 	}
 
 	var cfg AppConfig
-	err = json.Unmarshal(data, &cfg)
-	if err != nil {
+	if err := json.Unmarshal(data, &cfg); err != nil {
 		return Default, fmt.Errorf("ошибка парсинга JSON в файле %s: %w", filename, err)
 	}
 
-	// Применяем значения по умолчанию для отсутствующих полей
-	if cfg.ParallelExecution == false && !isFieldPresent(data, "parallel_execution") {
-		cfg.ParallelExecution = Default.ParallelExecution
-	}
-	if cfg.OutputFormat == "" && !isFieldPresent(data, "output_format") {
-		cfg.OutputFormat = Default.OutputFormat
-	}
-	if cfg.OutputFile == "" && !isFieldPresent(data, "output_file") {
-		cfg.OutputFile = Default.OutputFile
-	}
-
+	applyDefaults(&cfg)
 	return cfg, nil
 }
 
-// isFieldPresent проверяет, присутствует ли поле в JSON‑данных
-func isFieldPresent(jsonData []byte, fieldName string) bool {
-	var data map[string]interface{}
-	if err := json.Unmarshal(jsonData, &data); err != nil {
-		return false
+func applyDefaults(cfg *AppConfig) {
+	t := &cfg.Thresholds
+	d := Default.Thresholds
+	if t.CPUWarning == 0 {
+		t.CPUWarning = d.CPUWarning
 	}
-	_, exists := data[fieldName]
-	return exists
+	if t.CPUCritical == 0 {
+		t.CPUCritical = d.CPUCritical
+	}
+	if t.RAMWarning == 0 {
+		t.RAMWarning = d.RAMWarning
+	}
+	if t.RAMCritical == 0 {
+		t.RAMCritical = d.RAMCritical
+	}
+	if t.TempWarning == 0 {
+		t.TempWarning = d.TempWarning
+	}
+	if t.TempCritical == 0 {
+		t.TempCritical = d.TempCritical
+	}
+	if t.SwapWarning == 0 {
+		t.SwapWarning = d.SwapWarning
+	}
+	if cfg.Schedule.IntervalSeconds == 0 {
+		cfg.Schedule.IntervalSeconds = Default.Schedule.IntervalSeconds
+	}
 }

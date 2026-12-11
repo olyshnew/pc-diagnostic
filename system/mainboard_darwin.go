@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// GetMainboardInfo — информация о системе (macOS: system_profiler SPHardwareDataType).
 func GetMainboardInfo() string {
 	out, err := exec.Command("system_profiler", "SPHardwareDataType").Output()
 	if err != nil {

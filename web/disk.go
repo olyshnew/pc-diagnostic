@@ -23,8 +23,6 @@ type diskPayload struct {
 	Disks []diskInfo `json:"disks"`
 }
 
-// apiDiskHandler отдаёт JSON со сведениями о разделах дисков:
-// монтирование, ФС, объём, занято/свободно и процент занятости.
 func apiDiskHandler(w http.ResponseWriter, r *http.Request) {
 	payload := diskPayload{OS: runtime.GOOS}
 
@@ -60,8 +58,6 @@ func apiDiskHandler(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(payload)
 }
 
-// disksPageHandler — страница «Диски»: круговые диаграммы занятого
-// места по разделам. Данные — с /api/disk, обновление раз в 30 секунд.
 func disksPageHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
@@ -71,23 +67,54 @@ func disksPageHandler(w http.ResponseWriter, r *http.Request) {
 <meta charset="UTF-8">
 <title>Диски — Диагностика ПК</title>
 <style>
-body { font-family: Arial, sans-serif; background:#f5f7fa; color:#333; padding: 20px; max-width: 900px; margin: 0 auto; }
-h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
-.card { background:white; border-radius:8px; padding:20px; margin-bottom:20px; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
-.disks-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
-.disk-card { text-align: center; }
-.donut { width: 160px; height: 160px; border-radius: 50%; margin: 0 auto; position: relative; display: flex; align-items: center; justify-content: center; }
-.donut::before { content: ''; position: absolute; width: 100px; height: 100px; background: white; border-radius: 50%; }
-.donut-label { position: relative; font-size: 22px; font-weight: bold; color: #2c3e50; }
-.disk-mount { font-size: 18px; font-weight: bold; color: #2c3e50; margin-top: 12px; }
-.disk-detail { color: #777; font-size: 13px; margin-top: 4px; }
-.note { color: #999; font-size: 12px; margin-top: 6px; }
-.nav-links a { color: #3498db; text-decoration: none; margin-right: 15px; }
+` + baseCSS + `
+.disks-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+.disk-card {
+  background:
+    linear-gradient(45deg, #1c1105 25%, transparent 25%, transparent 75%, #1c1105 75%),
+    linear-gradient(45deg, #1c1105 25%, transparent 25%, transparent 75%, #1c1105 75%),
+    #120b05;
+  background-size: 48px 48px;
+  background-position: 0 0, 24px 24px;
+  border: 1px solid #5a3a1a;
+  border-radius: 8px;
+  padding: 20px;
+  text-align: center;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+}
+.disk-card:hover { border-color: #b8860b; }
+.donut {
+  width: 160px; height: 160px;
+  border-radius: 50%;
+  margin: 0 auto;
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid #b8860b;
+  box-shadow: 0 0 14px rgba(217,169,74,0.25);
+}
+.donut::before {
+  content: '';
+  position: absolute;
+  width: 100px; height: 100px;
+  background: #120b05;
+  border-radius: 50%;
+}
+.donut-label {
+  position: relative;
+  font-size: 22px;
+  font-weight: bold;
+  color: #f5ead6;
+  font-family: Consolas, 'Courier New', monospace;
+}
+.disk-mount { font-size: 18px; font-weight: bold; color: #e8c877; margin-top: 12px; }
+.disk-detail { color: #9a8660; font-size: 13px; margin-top: 4px; font-family: Consolas, 'Courier New', monospace; }
+.note { color: #7a6848; font-size: 12px; margin-top: 6px; font-family: Consolas, 'Courier New', monospace; }
+.nav-links a { color: #d9a94a; text-decoration: none; margin-right: 15px; }
 .nav-links a:hover { text-decoration: underline; }
-.top-bar { display: flex; justify-content: space-between; align-items: center; }
-.btn-exit { background:#e74c3c; color:white; border:none; padding:8px 20px; border-radius:5px; cursor:pointer; font-size:14px; transition: background 0.2s; }
-.btn-exit:hover { background:#c0392b; }
-footer { margin-top:40px; color:#777; text-align:center; }
 </style>
 <script>
 var heartbeatTimer = null;
@@ -101,7 +128,7 @@ function startHeartbeat() {
             if (!alive) return;
             alive = false;
             if (heartbeatTimer) clearInterval(heartbeatTimer);
-            document.body.innerHTML = '<div style="text-align:center; padding-top:100px;">' +
+            document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;">' +
                 '<h2>Сервер остановлен</h2>' +
                 '<p>Вернитесь в консоль и запустите веб-режим снова.</p></div>';
         });
@@ -115,7 +142,7 @@ document.addEventListener('visibilitychange', function() {
 });
 
 function doExit() {
-    document.body.innerHTML = '<div style="text-align:center; padding-top:100px;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
+    document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
     fetch('/shutdown');
 }
 
@@ -128,7 +155,7 @@ function diskColor(pct) {
 function renderDisks(d) {
     var grid = document.getElementById('disks');
     if (!d.disks || d.disks.length === 0) {
-        grid.innerHTML = '<p style="color:#777;">Данные о дисках недоступны.</p>';
+        grid.innerHTML = '<p style="color:#9a8660;">Данные о дисках недоступны.</p>';
         return;
     }
     var html = '';
@@ -137,9 +164,9 @@ function renderDisks(d) {
         var deg = Math.min(dk.used_pct, 100) * 3.6;
         var color = diskColor(dk.used_pct);
         html += '<div class="disk-card">' +
-            '<div class="donut" style="background: conic-gradient(' + color + ' 0deg ' + deg + 'deg, #e0e0e0 ' + deg + 'deg 360deg);">' +
+            '<div class="donut" style="background: conic-gradient(' + color + ' 0deg ' + deg + 'deg, #2a1c0e ' + deg + 'deg 360deg);">' +
             '<span class="donut-label">' + dk.used_pct.toFixed(1) + '%</span></div>' +
-            '<div class="disk-mount">' + dk.mount.replace(/\\\\/g, '') + '</div>' +
+            '<div class="disk-mount">&#9820; ' + dk.mount.replace(/\\\\/g, '') + '</div>' +
             '<div class="disk-detail">' + dk.fs.toUpperCase() + ' &middot; занято ' + dk.used_gb.toFixed(1) +
             ' ГБ из ' + dk.total_gb.toFixed(1) + ' ГБ</div>' +
             '<div class="note">свободно: ' + dk.free_gb.toFixed(1) + ' ГБ</div>' +
@@ -156,23 +183,23 @@ function loadDisks() {
         .then(renderDisks)
         .catch(function(e) {
             var grid = document.getElementById('disks');
-            if (grid) grid.innerHTML = '<p style="color:#e74c3c;">Не удалось получить данные: ' + e + '</p>';
+            if (grid) grid.innerHTML = '<p style="color:#ff6b5e;">Не удалось получить данные: ' + e + '</p>';
         });
 }
 </script>
 </head>
 <body>
 <div class="top-bar">
-<h1>💾 Диски — занятое место</h1>
-<button class="btn-exit" onclick="doExit()">✖ Выход</button>
+<h1 class="plaque">&#9820; Диски — занятое место</h1>
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
 </div>
 <div class="nav-links" style="margin-bottom:15px;">
-<a href="/">← Главная</a>
-<a href="/monitor">📊 Мониторинг</a>
+<a href="/">&#8592; Главная</a>
+<a href="/monitor">&#9822; Мониторинг</a>
 </div>
 
 <div class="card">
-<p style="color:#777; margin-top:0;" id="updated">Загрузка...</p>
+<p style="color:#9a8660; margin-top:0;" id="updated">Загрузка...</p>
 <div class="disks-grid" id="disks">Загрузка данных...</div>
 </div>
 

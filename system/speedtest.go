@@ -19,7 +19,6 @@ func TestInternetSpeed() string {
 	start := time.Now()
 	resp, err := http.Get(testFileURL)
 	if err != nil {
-		// Запасной сервер
 		resp, err = http.Get("https://cachefly.cachefly.net/100mb.test")
 		if err != nil {
 			return result.String() + " Ошибка соединения: " + err.Error() + "\n"

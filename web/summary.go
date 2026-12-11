@@ -8,9 +8,6 @@ import (
 	"pc-diagnostic/hardware"
 )
 
-// apiSummaryHandler запускает диагностику оборудования и возвращает
-// краткую сводку: по одной строке на модуль (аналог console-меню
-// «Показать КРАТКУЮ сводку»).
 func apiSummaryHandler(w http.ResponseWriter, r *http.Request) {
 	hwResults := hardware.RunDiagnostics()
 
@@ -34,7 +31,6 @@ func apiSummaryHandler(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(b.String()))
 }
 
-// summaryPageHandler — страница «Краткая сводка»: одна строка на модуль.
 func summaryPageHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
@@ -44,25 +40,32 @@ func summaryPageHandler(w http.ResponseWriter, r *http.Request) {
 <meta charset="UTF-8">
 <title>Краткая сводка — Диагностика ПК</title>
 <style>
-body { font-family: Arial, sans-serif; background:#f5f7fa; color:#333; padding: 20px; max-width: 800px; margin: 0 auto; }
-h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
-.card { background:white; border-radius:8px; padding:20px; margin-bottom:20px; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
-.sum-row { display:flex; align-items:baseline; gap:10px; padding:8px 0; border-bottom:1px solid #eee; }
-.sum-row:last-child { border-bottom:none; }
-.sum-name { font-weight:bold; color:#2c3e50; min-width:180px; }
-.sum-val { color:#555; }
-.sum-err { color:#e74c3c; }
-.spinner { width: 40px; height: 40px; border: 4px solid #e0e0e0; border-top: 4px solid #3498db; border-radius: 50%; animation: spin 1s linear infinite; margin: 20px auto; }
+` + baseCSS + `
+.sum-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px solid #2a1c0e;
+}
+.sum-row:last-child { border-bottom: none; }
+.sum-name { font-weight: bold; color: #e8c877; min-width: 180px; }
+.sum-val { color: #d8c9a4; font-family: Consolas, 'Courier New', monospace; }
+.sum-err { color: #ff6b5e; }
+.spinner {
+  width: 40px; height: 40px;
+  border: 4px solid #3a2410;
+  border-top: 4px solid #d9a94a;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 20px auto;
+}
 @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-#loading { text-align:center; padding: 30px; }
-#loading p { color:#777; margin-top:10px; }
-.elapsed { color:#777; font-size:13px; margin-top:10px; }
-.nav-links a { color: #3498db; text-decoration: none; margin-right: 15px; }
+#loading { text-align: center; padding: 30px; }
+#loading p { color: #9a8660; margin-top: 10px; }
+.elapsed { color: #9a8660; font-size: 13px; margin-top: 10px; font-family: Consolas, 'Courier New', monospace; }
+.nav-links a { color: #d9a94a; text-decoration: none; margin-right: 15px; }
 .nav-links a:hover { text-decoration: underline; }
-.top-bar { display: flex; justify-content: space-between; align-items: center; }
-.btn-exit { background:#e74c3c; color:white; border:none; padding:8px 20px; border-radius:5px; cursor:pointer; font-size:14px; transition: background 0.2s; }
-.btn-exit:hover { background:#c0392b; }
-footer { margin-top:40px; color:#777; text-align:center; }
 </style>
 <script>
 var heartbeatTimer = null;
@@ -76,7 +79,7 @@ function startHeartbeat() {
             if (!alive) return;
             alive = false;
             if (heartbeatTimer) clearInterval(heartbeatTimer);
-            document.body.innerHTML = '<div style="text-align:center; padding-top:100px;">' +
+            document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;">' +
                 '<h2>Сервер остановлен</h2>' +
                 '<p>Вернитесь в консоль и запустите веб-режим снова.</p></div>';
         });
@@ -84,7 +87,7 @@ function startHeartbeat() {
 }
 
 function doExit() {
-    document.body.innerHTML = '<div style="text-align:center; padding-top:100px;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
+    document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
     fetch('/shutdown');
 }
 
@@ -102,11 +105,10 @@ function loadSummary() {
         })
         .catch(function(err) {
             document.getElementById('loading').innerHTML =
-                '<h2 style="color:#e74c3c;">Ошибка</h2><p>Не удалось получить данные: ' + err + '</p>';
+                '<h2 style="color:#ff6b5e;">Ошибка</h2><p>Не удалось получить данные: ' + err + '</p>';
         });
 }
 
-// Строки вида "- Модуль: значение" превращаем в строки «имя — значение».
 function render(text) {
     var box = document.getElementById('results');
     box.innerHTML = '';
@@ -141,7 +143,7 @@ function render(text) {
         box.appendChild(row);
     }
     if (count === 0) {
-        box.innerHTML = '<p>Данные не получены.</p>';
+        box.innerHTML = '<p style="color:#9a8660;">Данные не получены.</p>';
         return;
     }
     var elapsed = ((Date.now() - startedAt) / 1000).toFixed(0);
@@ -152,12 +154,12 @@ function render(text) {
 </head>
 <body>
 <div class="top-bar">
-<h1>⚡ Краткая сводка</h1>
-<button class="btn-exit" onclick="doExit()">✖ Выход</button>
+<h1 class="plaque">&#9821; Краткая сводка</h1>
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
 </div>
 <div class="nav-links" style="margin-bottom:15px;">
-<a href="/">← Главная</a>
-<a href="/diagnostic">📋 Полная диагностика</a>
+<a href="/">&#8592; Главная</a>
+<a href="/diagnostic">&#9818; Полная диагностика</a>
 </div>
 
 <div id="loading">

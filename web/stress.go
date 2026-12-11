@@ -11,29 +11,21 @@ import (
 	"pc-diagnostic/stress"
 )
 
-// =================== СТРЕСС-ТЕСТЫ ===================
-
-// Состояние стресс-теста: одна копия на программу.
-// Одновременно может выполняться только один тест.
 var (
 	stressMu        sync.Mutex
 	stressRunning   bool
-	stressTestType  string // cpu | ram | disk | combined | gpu
+	stressTestType  string
 	stressDuration  int
 	stressStartedAt time.Time
 	stressResult    string
 
-	// Живые данные GPU-теста (обновляются из браузера через /api/stress/gpu/*)
 	gpuFps     float64
 	gpuFrames  int64
 	gpuElapsed int
 
-	// Путь, который открывается в браузере при запуске сервера.
-	// Меняется через SetStartPath (консольный пункт «GPU-тест»).
 	startPath = "/"
 )
 
-// SetStartPath задаёт страницу, которую StartServer откроет в браузере.
 func SetStartPath(p string) { startPath = p }
 
 type stressStatus struct {
@@ -46,8 +38,6 @@ type stressStatus struct {
 	Result   string  `json:"result"`
 }
 
-// stressStartHandler запускает стресс-тест (cpu/ram/disk/combined) в фоновом режиме.
-// Параметры: ?type=cpu|ram|disk|combined&dur=60
 func stressStartHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Метод не поддерживается", http.StatusMethodNotAllowed)
@@ -104,8 +94,6 @@ func stressStartHandler(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true})
 }
 
-// stressGPUStartHandler отмечает запуск GPU-теста. Сам тест выполняется
-// в браузере (WebGL-шейдер), сервер только принимает прогресс и результат.
 func stressGPUStartHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Метод не поддерживается", http.StatusMethodNotAllowed)
@@ -149,7 +137,6 @@ type gpuProgressMsg struct {
 	Frames  int64   `json:"frames"`
 }
 
-// stressGPUProgressHandler принимает живые данные от браузера раз в секунду.
 func stressGPUProgressHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Метод не поддерживается", http.StatusMethodNotAllowed)
@@ -180,7 +167,6 @@ type gpuFinishMsg struct {
 	Aborted  bool    `json:"aborted"`
 }
 
-// stressGPUFinishHandler принимает итоговые данные теста и формирует сводку.
 func stressGPUFinishHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "Метод не поддерживается", http.StatusMethodNotAllowed)
@@ -192,7 +178,6 @@ func stressGPUFinishHandler(w http.ResponseWriter, r *http.Request) {
 	stressMu.Lock()
 	defer stressMu.Unlock()
 
-	// Тест не запущен или уже завершён (например, страница перезагрузилась) — игнорируем.
 	if !stressRunning || stressTestType != "gpu" {
 		w.WriteHeader(http.StatusOK)
 		return
@@ -206,8 +191,6 @@ func stressGPUFinishHandler(w http.ResponseWriter, r *http.Request) {
 				m.Frames, m.AvgFps, durStr)
 		}
 	} else {
-		// Грубая оценка мощности шейдера: пиксели × итерации × FPS × ~8 операций
-		// на итерацию Мандельброта (3 умножения, 3 сложения, сравнение и пр.)
 		ops := float64(m.Width) * float64(m.Height) * float64(m.Iters) * m.AvgFps * 8.0
 		stressResult = fmt.Sprintf(
 			"\nРезультаты стресс-теста GPU (WebGL):\n"+
@@ -224,7 +207,6 @@ func stressGPUFinishHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
-// stressStatusHandler отдаёт текущее состояние теста в JSON.
 func stressStatusHandler(w http.ResponseWriter, r *http.Request) {
 	stressMu.Lock()
 	st := stressStatus{
@@ -258,7 +240,6 @@ func stressStatusHandler(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true, "status": st})
 }
 
-// stressPageHandler — страница стресс-тестов.
 func stressPageHandler(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/stress" {
 		http.NotFound(w, r)
@@ -273,33 +254,56 @@ func stressPageHandler(w http.ResponseWriter, r *http.Request) {
 <meta charset="UTF-8">
 <title>Стресс-тесты — Диагностика ПК</title>
 <style>
-body { font-family: Arial, sans-serif; background:#f5f7fa; color:#333; padding: 20px; max-width: 900px; margin: 0 auto; }
-h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
-.card { background:white; border-radius:8px; padding:20px; margin-bottom:20px; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
-.btn { border:none; padding:12px 20px; border-radius:5px; cursor:pointer; font-size:15px; color:white; margin: 5px; transition: opacity 0.2s; }
-.btn:hover { opacity: 0.85; }
-.btn:disabled { opacity: 0.4; cursor: not-allowed; }
-.btn-cpu { background:#3498db; }
-.btn-ram { background:#e67e22; }
-.btn-disk { background:#27ae60; }
-.btn-comb { background:#8e44ad; }
-.btn-gpu { background:#c0392b; }
-select { padding:8px; border-radius:5px; border:1px solid #ccc; font-size:14px; }
-.progress-bar { background:#e0e0e0; border-radius:4px; overflow:hidden; height: 22px; margin-top:8px; }
-.progress-fill { height: 100%; background:#3498db; border-radius:4px; transition: width 1s ease; }
-pre { background:#f4f4f4; padding:12px; border-radius:5px; white-space: pre-wrap; word-wrap: break-word; font-size: 14px; line-height: 1.5; }
-.live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top:12px; }
-.live-item { background:#f8f9fa; border-radius:8px; padding:12px; text-align:center; }
-.live-value { font-size: 24px; font-weight: bold; }
-.live-label { color:#666; font-size:11px; text-transform:uppercase; letter-spacing:1px; }
-.status-line { color:#3498db; font-size:16px; min-height:24px; }
-.nav-links a { color: #3498db; text-decoration: none; margin-right: 15px; }
+` + baseCSS + `
+.btn {
+  background: linear-gradient(180deg, #f4d78a, #b8860b);
+  color: #2b1a08;
+  border: 1px solid #8a5a1e;
+  border-radius: 6px;
+  padding: 12px 20px;
+  cursor: pointer;
+  font-size: 15px;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: bold;
+  margin: 5px;
+  transition: filter 0.2s;
+}
+.btn:hover { filter: brightness(1.15); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+.btn-cpu  { background: linear-gradient(180deg, #f4d78a, #b8860b); }
+.btn-ram  { background: linear-gradient(180deg, #e8c877, #9c6f0a); }
+.btn-disk { background: linear-gradient(180deg, #f0d095, #a97b12); }
+.btn-comb { background: linear-gradient(180deg, #e6c06a, #8a620c); }
+.btn-gpu  { background: linear-gradient(180deg, #f4d78a, #a8720e); }
+select {
+  padding: 8px;
+  border-radius: 5px;
+  border: 1px solid #8a5a1e;
+  background: #120b05;
+  color: #f5ead6;
+  font-size: 14px;
+  font-family: Georgia, serif;
+}
+.progress-bar { background: #2a1c0e; border: 1px solid #3a2410; border-radius: 4px; overflow: hidden; height: 22px; margin-top: 8px; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #b8860b, #f4d78a); border-radius: 4px; transition: width 1s ease; }
+.live-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 12px; }
+.live-item {
+  background: #120b05;
+  border: 1px solid #4a2f14;
+  border-radius: 8px;
+  padding: 12px;
+  text-align: center;
+}
+.live-value {
+  font-size: 24px;
+  font-weight: bold;
+  font-family: Consolas, 'Courier New', monospace;
+}
+.live-label { color: #9a8660; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; }
+.status-line { color: #e8c877; font-size: 16px; min-height: 24px; }
+.nav-links a { color: #d9a94a; text-decoration: none; margin-right: 15px; }
 .nav-links a:hover { text-decoration: underline; }
 .hidden { display: none; }
-.top-bar { display: flex; justify-content: space-between; align-items: center; }
-.btn-exit { background:#e74c3c; color:white; border:none; padding:8px 20px; border-radius:5px; cursor:pointer; font-size:14px; transition: background 0.2s; }
-.btn-exit:hover { background:#c0392b; }
-footer { margin-top:40px; color:#777; text-align:center; }
 </style>
 <script>
 var heartbeatTimer = null;
@@ -311,7 +315,7 @@ function startHeartbeat() {
         if (!alive) return;
         fetch('/heartbeat').catch(function() {
             alive = false;
-            document.body.innerHTML = '<div style="text-align:center; padding-top:100px;">' +
+            document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;">' +
                 '<h2>Сервер остановлен</h2>' +
                 '<p>Вернитесь в консоль и выберите режим «W» снова.</p></div>';
         });
@@ -325,7 +329,7 @@ document.addEventListener('visibilitychange', function() {
 });
 
 function doExit() {
-    document.body.innerHTML = '<div style="text-align:center; padding-top:100px;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
+    document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
     fetch('/shutdown');
 }
 
@@ -351,12 +355,11 @@ function getColor(pct) {
 }
 
 function stripAnsi(s) {
-    var esc = String.fromCharCode(27); // ESC-символ ANSI-кодов
+    var esc = String.fromCharCode(27);
     var parts = s.split(esc);
     var out = parts[0];
     for (var i = 1; i < parts.length; i++) {
         var p = parts[i];
-        // пропускаем тело кода до его завершающей буквы (m, K, H и т. п.)
         var j = 0;
         while (j < p.length && !((p[j] >= 'A' && p[j] <= 'Z') || (p[j] >= 'a' && p[j] <= 'z'))) j++;
         if (j < p.length) j++;
@@ -364,7 +367,6 @@ function stripAnsi(s) {
     }
     return out;
 }
-
 
 function typeName(t) {
     var names = { cpu: 'CPU', ram: 'RAM', disk: 'Диск', combined: 'CPU + RAM', gpu: 'GPU (WebGL)' };
@@ -425,7 +427,7 @@ function pollStatus() {
                 idleBox.classList.remove('hidden');
                 if (st.result) {
                     resBox.classList.remove('hidden');
-                   document.getElementById('result-text').textContent = stripAnsi(st.result);
+                    document.getElementById('result-text').textContent = stripAnsi(st.result);
 
                 } else {
                     resBox.classList.add('hidden');
@@ -434,8 +436,6 @@ function pollStatus() {
         })
         .catch(function() {});
 }
-
-// =================== GPU-ТЕСТ (WEBGL) ===================
 
 var gpuRunning = false;
 var gpuFrameCount = 0;
@@ -588,7 +588,6 @@ function finishGPUTest(aborted) {
     }).catch(function() {});
 }
 
-// Если вкладка закрыли посреди GPU-теста — сообщаем серверу.
 window.addEventListener('beforeunload', function() {
     if (gpuRunning) {
         var avg = gpuFpsSamples > 0 ? gpuFpsSum / gpuFpsSamples : 0;
@@ -603,13 +602,13 @@ window.addEventListener('beforeunload', function() {
 </head>
 <body>
 <div class="top-bar">
-<h1>🔥 Стресс-тесты</h1>
-<button class="btn-exit" onclick="doExit()">✖ Выход</button>
+<h1 class="plaque">&#9819; Стресс-тесты</h1>
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
 </div>
 <p class="nav-links">
-<a href="/">← Главная</a>
-<a href="/monitor">📊 Мониторинг</a>
-<a href="/diagnostic">📋 Диагностика</a>
+<a href="/">&#8592; Главная</a>
+<a href="/monitor">&#9822; Мониторинг</a>
+<a href="/diagnostic">&#9818; Диагностика</a>
 </p>
 
 <div class="card" id="idle">
@@ -626,11 +625,11 @@ window.addEventListener('beforeunload', function() {
 <button class="btn btn-disk" onclick="startTest('disk')">Диск — запись</button>
 <button class="btn btn-comb" onclick="startTest('combined')">Комбинированный (CPU + RAM)</button>
 <button class="btn btn-gpu" onclick="startGPUTest()">GPU — WebGL шейдер</button>
-<p style="color:#777; font-size:13px;">Во время теста живые показатели можно смотреть на странице «Мониторинг» — графики покажут нагрузку в реальном времени.</p>
+<p style="color:#9a8660; font-size:13px;">Во время теста живые показатели можно смотреть на странице «Мониторинг» — графики покажут нагрузку в реальном времени.</p>
 </div>
 
 <div class="card hidden" id="running">
-<h2>⏳ Выполняется: <span id="status-type"></span></h2>
+<h2>&#8987; Выполняется: <span id="status-type"></span></h2>
 <div class="status-line">Прошло: <span id="status-elapsed"></span></div>
 <div class="progress-bar"><div class="progress-fill" id="status-progress" style="width:0%;"></div></div>
 <div class="live-grid">
@@ -641,14 +640,14 @@ window.addEventListener('beforeunload', function() {
     <div class="live-item"><div class="live-label">Статус</div><div class="live-value" id="live-status">—</div></div>
 </div>
 <div id="gpu-wrap" class="hidden" style="margin-top:12px;">
-    <canvas id="gpu-canvas" style="width:100%; max-width:640px; border-radius:5px; display:block; margin:0 auto; background:#000;"></canvas>
-    <p style="color:#777; font-size:13px; text-align:center;">Шейдер Мандельброта нагружает GPU. Если вкладка неактивна, браузер приостанавливает рендер — держите вкладку открытой.</p>
+    <canvas id="gpu-canvas" style="width:100%; max-width:640px; border:1px solid #b8860b; border-radius:5px; display:block; margin:0 auto; background:#000;"></canvas>
+    <p style="color:#9a8660; font-size:13px; text-align:center;">Шейдер Мандельброта нагружает GPU. Если вкладка неактивна, браузер приостанавливает рендер — держите вкладку открытой.</p>
 </div>
-<p style="color:#777; font-size:13px;">Откройте «Мониторинг» в новой вкладке, чтобы увидеть графики нагрузки.</p>
+<p style="color:#9a8660; font-size:13px;">Откройте «Мониторинг» в новой вкладке, чтобы увидеть графики нагрузки.</p>
 </div>
 
 <div class="card hidden" id="result-box">
-<h2>✅ Результат</h2>
+<h2>&#10004; Результат</h2>
 <pre id="result-text"></pre>
 </div>
 
@@ -657,7 +656,6 @@ window.addEventListener('beforeunload', function() {
 startHeartbeat();
 pollStatus();
 setInterval(pollStatus, 1000);
-// Автозапуск GPU-теста из консольного меню (пункт 7)
 try {
     var params = new URLSearchParams(window.location.search);
     if (params.get('autostart') === 'gpu') startGPUTest();

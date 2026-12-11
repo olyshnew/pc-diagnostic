@@ -1,14 +1,13 @@
 // +build windows
+
 package system
 
 import (
-	"os"        // <-- Добавлено
+	"os"
 	"os/exec"
 	"runtime"
 	"strings"
 )
-
-// +build windows
 
 func getAutostartWindows() ([]string, error) {
 	var paths = []string{
@@ -35,18 +34,15 @@ func getAutostartWindows() ([]string, error) {
 	return items, nil
 }
 
-// +build linux
-
 func getAutostartLinux() ([]string, error) {
 	var items []string
 	systemdPaths := []string{"/etc/systemd/system/", "/lib/systemd/user/"}
 	userPath := ""
 
-	if home, err := os.UserHomeDir(); err == nil { // Теперь os определен
+	if home, err := os.UserHomeDir(); err == nil {
 		userPath = home + "/.config/systemd/user/"
 	}
 
-	// Системные сервисы
 	for _, p := range systemdPaths {
 		out, _ := exec.Command("ls", p).Output()
 		files := strings.Fields(string(out))
@@ -56,7 +52,6 @@ func getAutostartLinux() ([]string, error) {
 			}
 		}
 	}
-	// Пользовательские сервисы
 	if userPath != "" {
 		if out, err := exec.Command("ls", userPath).Output(); err == nil {
 			files := strings.Fields(string(out))
@@ -70,7 +65,6 @@ func getAutostartLinux() ([]string, error) {
 	return items, nil
 }
 
-// GetAutostartInfo получает информацию об автозагрузке
 func GetAutostartInfo() string {
 	var result strings.Builder
 	result.WriteString("=== ПРОГРАММЫ В АВТОЗАГРУЗКЕ ===\n")

@@ -11,8 +11,6 @@ import (
 	"strings"
 )
 
-// GetAutostartInfo — программы в автозагрузке (Linux):
-// .desktop-файлы, юниты systemd пользователя, cron.
 func GetAutostartInfo() string {
 	home, _ := os.UserHomeDir()
 	var b strings.Builder

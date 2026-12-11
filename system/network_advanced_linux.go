@@ -11,12 +11,11 @@ import (
 	"sort"
 	"strings"
 	"time"
-"strconv"
+	"strconv"
 	gopsnet "github.com/shirou/gopsutil/v3/net"
 	gopsproc "github.com/shirou/gopsutil/v3/process"
 )
 
-// GetTracerouteInfo — трассировка маршрута до 8.8.8.8 (traceroute, резерв tracepath).
 func GetTracerouteInfo() string {
 	if path, err := exec.LookPath("traceroute"); err == nil {
 		out, err := exec.Command(path, "-m", "12", "-w", "2", "8.8.8.8").CombinedOutput()
@@ -34,8 +33,6 @@ func GetTracerouteInfo() string {
 	return "Трассировка маршрута: утилиты traceroute/tracepath не найдены (установите пакет traceroute)"
 }
 
-// GetActiveConnectionsInfo — активные TCP-соединения с привязкой к процессам
-// (кроссплатформенно через gopsutil, без PowerShell).
 func GetActiveConnectionsInfo() string {
 	conns, err := gopsnet.Connections("all")
 	if err != nil {
@@ -85,7 +82,6 @@ func GetActiveConnectionsInfo() string {
 	return b.String()
 }
 
-// GetDNSInfo — DNS-серверы из /etc/resolv.conf и проверка резолвинга доменов.
 func GetDNSInfo() string {
 	data, err := os.ReadFile("/etc/resolv.conf")
 	if err != nil {
@@ -115,7 +111,7 @@ func GetDNSInfo() string {
 	}
 	return b.String()
 }
-// ScanOpenPorts — сканирование стандартных портов на localhost.
+
 func ScanOpenPorts() string {
 	ports := map[int]string{
 		20: "FTP-данные", 21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP",

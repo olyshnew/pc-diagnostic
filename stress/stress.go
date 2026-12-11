@@ -1,4 +1,3 @@
-// Package stress — стресс-тестирование компонентов ПК.
 package stress
 
 import (
@@ -6,8 +5,8 @@ import (
 	"fmt"
 	"math"
 	"os"
-	"path/filepath"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -21,7 +20,6 @@ import (
 	"pc-diagnostic/thresholds"
 )
 
-// statusRu переводит статус в русское слово для вывода.
 func statusRu(s thresholds.Status) string {
 	switch s {
 	case thresholds.StatusNormal:
@@ -34,9 +32,6 @@ func statusRu(s thresholds.Status) string {
 	return "НЕТ ДАННЫХ"
 }
 
-// statusColored возвращает русское название статуса, окрашенное ANSI-цветом
-// (зелёный/жёлтый/красный/серый). В веб-отчёте цветовые коды вычищаются
-// регуляркой при выводе результата.
 func statusColored(s thresholds.Status) string {
 	colors := map[thresholds.Status]string{
 		thresholds.StatusNormal:   "\033[32m",
@@ -47,7 +42,6 @@ func statusColored(s thresholds.Status) string {
 	return colors[s] + statusRu(s) + "\033[0m"
 }
 
-// tempStr форматирует температуру: -1 означает «нет данных».
 func tempStr(t float64) string {
 	if t < 0 {
 		return "н/д"
@@ -55,7 +49,6 @@ func tempStr(t float64) string {
 	return fmt.Sprintf("%.1f°C", t)
 }
 
-// cpuTemperature возвращает температуру CPU (°C) или -1, если недоступна.
 func cpuTemperature() float64 {
 	if runtime.GOOS == "windows" {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -95,14 +88,13 @@ func cpuTemperature() float64 {
 	return best
 }
 
-// stats — статистика за время теста.
 type stats struct {
 	maxTemp  float64
 	sumTemp  float64
 	nTemp    int
 	overheat bool
-	lastLoad float64 // последняя измеренная загрузка CPU, %
-	hasLoad  bool    // была ли хотя бы одна успешная выборка загрузки
+	lastLoad float64
+	hasLoad  bool
 }
 
 func (s *stats) avg() float64 {
@@ -112,8 +104,6 @@ func (s *stats) avg() float64 {
 	return s.sumTemp / float64(s.nTemp)
 }
 
-// monitorLoop раз в секунду печатает загрузку, температуру и статус,
-// при превышении предела отменяет тест.
 func monitorLoop(ctx context.Context, maxTemp float64, st *stats, cancel context.CancelFunc, done chan<- struct{}) {
 	defer close(done)
 	st.maxTemp = -1
@@ -157,7 +147,6 @@ func monitorLoop(ctx context.Context, maxTemp float64, st *stats, cancel context
 	}
 }
 
-// cpuLoadAll грузит заданное число ядер вычислениями до отмены контекста.
 func cpuLoadAll(ctx context.Context, cores int, ops *uint64) {
 	var wg sync.WaitGroup
 	for i := 0; i < cores; i++ {
@@ -181,8 +170,6 @@ func cpuLoadAll(ctx context.Context, cores int, ops *uint64) {
 	wg.Wait()
 }
 
-// RunCPU — стресс-тест процессора: все ядра, живая строка прогресса,
-// контроль температуры, сводка в конце.
 func RunCPU(durationSec int, maxTemp float64) string {
 	if runtime.GOOS != "windows" && runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		return "Стресс-тест CPU: поддерживается на Windows и Linux"
@@ -211,14 +198,12 @@ func RunCPU(durationSec int, maxTemp float64) string {
 	start := time.Now()
 	cpuLoadAll(ctx, cores, &ops)
 	elapsed := time.Since(start)
-	cancel()  // гарантируем остановку монитора
-	<-monDone // ждём, пока монитор напечатает свою последнюю строку
+	cancel()
+	<-monDone
 	fmt.Println()
 
 	perCore := float64(atomic.LoadUint64(&ops)) / elapsed.Seconds() / float64(cores) / 1e6
 
-	// Статус по данным, измеренным под нагрузкой (последняя выборка монитора),
-	// а не по «остывшей» системе после остановки горутин.
 	stCPU := thresholds.StatusUnknown
 	if st.hasLoad {
 		stCPU = thresholds.ForCPU(st.lastLoad)
@@ -240,7 +225,6 @@ func RunCPU(durationSec int, maxTemp float64) string {
 	return b.String()
 }
 
-// u64Equal сравнивает два среза uint64 поэлементно.
 func u64Equal(a, b []uint64) bool {
 	if len(a) != len(b) {
 		return false
@@ -253,8 +237,6 @@ func u64Equal(a, b []uint64) bool {
 	return true
 }
 
-// RunRAM — стресс-тест оперативной памяти: многопоточная запись блоками по 8 байт,
-// проверка целостности данных, защита от исчерпания свободной памяти.
 func RunRAM(durationSec int) string {
 	if runtime.GOOS != "windows" && runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		return "Стресс-тест RAM: поддерживается на Windows и Linux"
@@ -271,7 +253,7 @@ func RunRAM(durationSec int) string {
 	fmt.Printf("Стресс-тест RAM: длительность %v, свободно %.1f ГБ из %.1f ГБ\n",
 		dur, float64(vm.Available)/1e9, float64(vm.Total)/1e9)
 
-	var lowMem int32 // 1 — памяти стало критически мало
+	var lowMem int32
 	var maxUsedPct float64
 	ctx, cancel := context.WithTimeout(context.Background(), dur)
 	defer cancel()
@@ -310,16 +292,15 @@ func RunRAM(durationSec int) string {
 	}()
 
 	const chunkMB = 128
-	buf := make([]uint64, chunkMB*1024*1024/8) // 128 МБ как массив 8-байтовых ячеек
+	buf := make([]uint64, chunkMB*1024*1024/8)
 	workers := runtime.NumCPU()
 	segment := len(buf) / workers
 	if segment < 1024 {
 		segment = len(buf)
 		workers = 1
 	}
-	const checkPerSegment = 512 // сколько ячеек проверяем в каждой части
+	const checkPerSegment = 512
 
-	// Заполняет буфер по частям: каждый поток пишет свой сегмент.
 	fillPattern := func() {
 		var wg sync.WaitGroup
 		for w := 0; w < workers; w++ {
@@ -340,7 +321,6 @@ func RunRAM(durationSec int) string {
 		wg.Wait()
 	}
 
-	// Эталонные значения для проверки целостности: начало каждого сегмента.
 	fillPattern()
 	reference := make([]uint64, 0, workers*checkPerSegment)
 	for w := 0; w < workers; w++ {
@@ -359,7 +339,7 @@ loop:
 		if atomic.LoadInt32(&lowMem) == 1 {
 			break loop
 		}
-		fillPattern() // запись 128 МБ всеми потоками
+		fillPattern()
 		ok := true
 		for w := 0; w < workers && ok; w++ {
 			seg := buf[w*segment : w*segment+checkPerSegment]
@@ -387,7 +367,7 @@ loop:
 	if maxUsedPct > 0 {
 		overall = thresholds.ForRAM(maxUsedPct)
 	}
-	bw := float64(cycles) * chunkMB / elapsed.Seconds() // МБ/с записи
+	bw := float64(cycles) * chunkMB / elapsed.Seconds()
 
 	var b strings.Builder
 	b.WriteString("\nРезультаты стресс-теста RAM:\n")
@@ -404,8 +384,6 @@ loop:
 	return b.String()
 }
 
-// RunDisk — стресс-тест диска: запись файла-жертвы блоками,
-// живой счётчик скорости, средняя скорость за тест, автопомойка.
 func RunDisk(durationSec int) string {
 	if runtime.GOOS != "windows" && runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		return "Стресс-тест диска: поддерживается на Windows и Linux"
@@ -422,19 +400,18 @@ func RunDisk(durationSec int) string {
 	if err != nil {
 		return fmt.Sprintf("Стресс-тест диска: не удалось создать файл: %v", err)
 	}
-	// Уборка гарантирована при любом исходе: файл закрывается и удаляется.
 	defer func() {
 		f.Close()
 		os.Remove(path)
 	}()
 
 	const chunkMB = 4
-	chunk := make([]byte, chunkMB*1024*1024) // 4 МБ
+	chunk := make([]byte, chunkMB*1024*1024)
 	for i := range chunk {
 		chunk[i] = byte(i * 31)
 	}
 
-	var totalWritten uint64 // МБ
+	var totalWritten uint64
 
 	ctx, cancel := context.WithTimeout(context.Background(), dur)
 	defer cancel()
@@ -490,9 +467,6 @@ loop:
 	return b.String()
 }
 
-// RunCombined — комбинированный стресс-тест: нагрузка на все ядра CPU
-// и запись RAM работают одновременно. Показывает, как компоненты
-// влияют друг на друга при совместной нагрузке.
 func RunCombined(durationSec int, maxTemp float64) string {
 	if runtime.GOOS != "windows" && runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		return "Комбинированный тест: поддерживается на Windows и Linux"
@@ -525,10 +499,8 @@ func RunCombined(durationSec int, maxTemp float64) string {
 	var ramCycles uint64
 	var overheat int32
 
-	// Нагрузка CPU: все ядра, как в RunCPU.
 	go cpuLoadAll(ctx, cores, &cpuOps)
 
-	// Нагрузка RAM: потоки пишут и проверяют буфер 128 МБ в цикле, как в RunRAM.
 	ramDone := make(chan struct{})
 	go func() {
 		defer close(ramDone)
@@ -570,14 +542,13 @@ func RunCombined(durationSec int, maxTemp float64) string {
 			}
 			fillOnce()
 			if !u64Equal(buf[:512], ref) {
-				return // целостность данных нарушена — стоп
+				return
 			}
 			atomic.AddUint64(&ramMB, chunkMB)
 			atomic.AddUint64(&ramCycles, 1)
 		}
 	}()
 
-	// Монитор: раз в секунду — загрузка CPU, скорость RAM, память, температура.
 	start := time.Now()
 	monDone := make(chan struct{})
 	var maxSeen float64
@@ -644,8 +615,6 @@ func RunCombined(durationSec int, maxTemp float64) string {
 		}
 	}()
 
-	// Ждём окончания нагрузки (RAM-горутина завершается по таймауту
-	// или при нарушении целостности).
 	<-ramDone
 	elapsed := time.Since(start)
 	cancel()
@@ -655,7 +624,6 @@ func RunCombined(durationSec int, maxTemp float64) string {
 	perCore := float64(atomic.LoadUint64(&cpuOps)) / elapsed.Seconds() / float64(cores) / 1e6
 	ramBw := float64(atomic.LoadUint64(&ramMB)) / elapsed.Seconds()
 
-	// Статус по данным, измеренным под нагрузкой.
 	stCPU := thresholds.StatusUnknown
 	if cpuN > 0 {
 		stCPU = thresholds.ForCPU(cpuSum / float64(cpuN))

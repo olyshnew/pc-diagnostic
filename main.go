@@ -14,7 +14,9 @@ import (
 	"time"
 
 	"pc-diagnostic/archive"
+	"pc-diagnostic/baseline"
 	"pc-diagnostic/hardware"
+	"pc-diagnostic/history"
 	"pc-diagnostic/monitor"
 	"pc-diagnostic/report"
 	"pc-diagnostic/scheduler"
@@ -22,12 +24,7 @@ import (
 	"pc-diagnostic/system"
 	"pc-diagnostic/utils"
 	"pc-diagnostic/web"
-	"pc-diagnostic/history"
-	"pc-diagnostic/baseline"
-
 )
-
-// --- ФЛАГИ КОМАНДНОЙ СТРОКИ ---
 
 var (
 	flagCPU    = flag.Bool("cpu", false, "Стресс-тест CPU (без интерактивного меню)")
@@ -39,17 +36,12 @@ var (
 	flagDur    = flag.Int("dur", 60, "Длительность стресс-теста в секундах (10-600)")
 )
 
-// --- ФУНКЦИИ ОТЧЁТА ---
-
-// getFullReport собирает полный текстовый отчёт и структурированный Report
-// для сохранения в JSON/CSV/HTML. Возвращает обе версии.
 func getFullReport(hwResults []hardware.DiagnosticResult) (string, report.Report) {
 	var reportText strings.Builder
 	reportText.WriteString("ОТЧЁТ ДИАГНОСТИКИ ПК\n")
 	reportText.WriteString(fmt.Sprintf("Дата: %s\n", time.Now().Format("2006-01-02 15:04:05")))
 	reportText.WriteString(fmt.Sprintf("ОС: %s (%s)\n\n", runtime.GOOS, runtime.GOARCH))
 
-	// Структурированный отчёт: секции из результатов оборудования
 	structured := report.BuildFromHardware(hwResults)
 
 	for _, res := range hwResults {
@@ -70,7 +62,6 @@ func getFullReport(hwResults []hardware.DiagnosticResult) (string, report.Report
 
 	utils.Println(utils.Info("[•] Сбор системной информации (драйверы, автозагрузка, целостность...)..."))
 
-	// Параллельный сбор системной информации.
 	sysFuncs := []struct {
 		Title string
 		Fn    func() string
@@ -87,14 +78,10 @@ func getFullReport(hwResults []hardware.DiagnosticResult) (string, report.Report
 		{"Целостность системы", system.CheckSystemIntegrity},
 		{"Скорость интернета", system.TestInternetSpeed},
 		{"Звуковые устройства", system.GetAudioInfo},
-
-		// Диски, расширенная диагностика
 		{"Проверка файловой системы", hardware.CheckFileSystemInfo},
 		{"Износ SSD (TBW)", hardware.GetSSDWearInfo},
 		{"Фрагментация", hardware.AnalyzeFragmentation},
 		{"Случайный доступ 4K", hardware.BenchmarkDiskRandom},
-
-		// Сеть, расширенная диагностика
 		{"Traceroute", system.GetTracerouteInfo},
 		{"Открытые порты", system.ScanOpenPorts},
 		{"Активные соединения", system.GetActiveConnectionsInfo},
@@ -158,9 +145,6 @@ func saveReportToFile(filename, reportText string) error {
 	return os.WriteFile(filename, []byte(reportText), 0644)
 }
 
-// saveReportAnyFormat предлагает выбрать формат и сохраняет отчёт.
-// Каждый успешно сохранённый отчёт дополнительно копируется в архив
-// (logs/<timestamp>/) с манифестом и снимком журнала мониторинга.
 func saveReportAnyFormat(rep report.Report, textReport string, reader *bufio.Reader) {
 	utils.Println("")
 	utils.Println(utils.Header("--- Выбор формата отчёта ---"))
@@ -201,17 +185,14 @@ func saveReportAnyFormat(rep report.Report, textReport string, reader *bufio.Rea
 				}
 			}
 		}
-
 	default:
-		// "1" и любой другой ввод — сохраняем как раньше, в TXT
 		filename := "diagnostic_report.txt"
 		if err := saveReportToFile(filename, textReport); err != nil {
 			utils.Println(utils.ErrorText(fmt.Sprintf("Ошибка сохранения: %v", err)))
 		} else {
 			utils.Println(utils.Success(fmt.Sprintf("Полный отчёт сохранён в: %s", filename)))
 			if dir, aerr := archive.Save([]byte(textReport), "txt"); aerr == nil {
-			baseline.Run(dir) // сохранение baseline-снимка
-
+				baseline.Run(dir)
 				utils.Println(utils.Info("[i] Копия в архиве: " + dir))
 			} else {
 				utils.Println(utils.Warning("[!] Архив не создан: " + aerr.Error()))
@@ -220,7 +201,6 @@ func saveReportAnyFormat(rep report.Report, textReport string, reader *bufio.Rea
 	}
 }
 
-// colorizeReport добавляет ANSI-цвета в текст отчёта при выводе в консоль.
 func colorizeReport(text string) string {
 	lines := strings.Split(text, "\n")
 	var result strings.Builder
@@ -269,13 +249,7 @@ func printCompactSummary(results []hardware.DiagnosticResult) {
 	}
 }
 
-// --- РЕЖИМ АВТОМАТИЗАЦИИ (CLI-ФЛАГИ) ---
-
-// runCLIMode выполняет действия, заданные флагами, без интерактивного меню.
-// Примеры: pc-diagnostic --full-test --json-report
-//          pc-diagnostic --cpu --dur 120
 func runCLIMode() {
-	// Веб-режим: сервер сам открывает браузер, остальное не требуется.
 	if *flagWeb {
 		web.StartServer()
 		return
@@ -289,7 +263,6 @@ func runCLIMode() {
 		dur = 600
 	}
 
-	// Стресс-тесты выполняются последовательно.
 	if *flagCPU {
 		utils.Println(utils.Info(fmt.Sprintf("[•] Стресс-тест CPU, %d сек...", dur)))
 		utils.Println(stress.RunCPU(dur, 90))
@@ -303,8 +276,6 @@ func runCLIMode() {
 		utils.Println(stress.RunDisk(dur))
 	}
 
-	// Полная диагностика: собираем отчёт и сохраняем в файл.
-	// --json-report подразумевает --full-test.
 	if *flagFull || *flagJSON {
 		utils.Println(utils.Info("[•] Полная диагностика..."))
 		hwResults := hardware.RunDiagnostics()
@@ -335,21 +306,17 @@ func runCLIMode() {
 
 		if dir, aerr := archive.Save(data, ext); aerr == nil {
 			utils.Println(utils.Info("[i] Копия в архиве: " + dir))
-			baseline.Run(dir) // сохранение baseline-снимка
-
+			baseline.Run(dir)
 		} else {
 			utils.Println(utils.Warning("[!] Архив не создан: " + aerr.Error()))
 		}
 	}
 
-	// Флаги заданы, но ни одно действие не выбрано — показываем справку.
 	if !*flagCPU && !*flagMemory && !*flagDisk && !*flagFull && !*flagJSON && !*flagWeb {
 		utils.Println(utils.Warning("Указаны параметры без действия. Доступные флаги:"))
 		flag.Usage()
 	}
 }
-
-// --- МЕНЮ ---
 
 func printMainMenu() {
 	utils.Println("")
@@ -390,14 +357,11 @@ func printGlobalMenu() {
 	utils.PrintMenu("Выберите режим работы [C/W/Q]: ")
 }
 
-// runArchivesMenu — пункт меню 9: список архивов и сравнение двух из них.
 func runArchivesMenu(reader *bufio.Reader) {
 	utils.Println("")
 	dirs := archive.List()
 	if len(dirs) == 0 {
-		//utils.Println(utils.Info("[i] Архивов пока нет. Сохраните отчёт (пункт 4) — появится первый архив в папке logs/."))
 		utils.Println(utils.Info("[i] Архивов пока нет. Сохраните отчёт (пункт 1, затем выбор формата 3) — появится первый архив в папке logs/."))
-
 	} else {
 		utils.Printf("Доступные архивы (%d):\n", len(dirs))
 		for i, d := range dirs {
@@ -417,10 +381,9 @@ func runArchivesMenu(reader *bufio.Reader) {
 					filepath.Join("logs", dirs[b-1]),
 				)
 				fmt.Print(baseline.CompareDirs(
-    filepath.Join("logs", dirs[a-1]),
-    filepath.Join("logs", dirs[b-1]),
-))
-
+					filepath.Join("logs", dirs[a-1]),
+					filepath.Join("logs", dirs[b-1]),
+				))
 			} else {
 				utils.Println(utils.Warning("Неверный номер или совпадает с первым."))
 			}
@@ -447,10 +410,8 @@ func runConsoleMode(reader *bufio.Reader) {
 			elapsed := time.Since(start)
 			utils.Println(utils.Success("[✓] Оборудование проверено."))
 
-			// Отчёт собирается один раз: текстовая и структурированная версии
 			fullReport, structuredReport := getFullReport(hwResults)
 
-			// Внутренний цикл меню вывода — работает, пока не выберут выход.
 		OUTPUT_MENU:
 			for {
 				printOutputMenu()
@@ -462,24 +423,16 @@ func runConsoleMode(reader *bufio.Reader) {
 					printCompactSummary(hwResults)
 					utils.Printf("\nВремя выполнения: %v\n", elapsed.Round(time.Second))
 					_, _ = reader.ReadString('\n')
-					// остаёмся в этом меню
-
 				case "2":
 					utils.Println("")
 					utils.Println(utils.Header("====================== НАЧАЛО ОТЧЁТА ======================"))
 					utils.Println(colorizeReport(fullReport))
 					utils.Println(utils.Header("======================== КОНЕЦ ОТЧЁТА ====================="))
 					_, _ = reader.ReadString('\n')
-					// остаёмся в этом меню
-
 				case "3":
 					saveReportAnyFormat(structuredReport, fullReport, reader)
-					// после сохранения снова показываем меню —
-					// можно сохранить ещё в один формат
-
 				case "q", "0":
-					break OUTPUT_MENU // вернуться в главное меню консоли
-
+					break OUTPUT_MENU
 				default:
 					utils.Println(utils.Warning("Неверный ввод."))
 					time.Sleep(1 * time.Second)
@@ -556,7 +509,6 @@ func runConsoleMode(reader *bufio.Reader) {
 	}
 }
 
-// stripFirstLine удаляет первую строку, если она совпадает с названием секции
 func stripFirstLine(text string) string {
 	lines := strings.SplitN(text, "\n", 2)
 	if len(lines) > 1 {
@@ -569,7 +521,6 @@ func stripFirstLine(text string) string {
 	return strings.TrimSpace(text)
 }
 
-// printUsage — собственная справка: стандартная flag.Usage не знает про --schedule.
 func printUsage() {
 	fmt.Println("PC-Diagnostic — диагностика ПК, стресс-тесты и мониторинг")
 	fmt.Println()
@@ -595,18 +546,14 @@ func printUsage() {
 	fmt.Println("  pc-diagnostic.exe --web")
 }
 
-// --- MAIN ---
-
 func main() {
 	utils.EnsureWindowsANSI()
 	if scheduler.RunIfRequested() {
-		return // флаг --schedule: сбор запущен и завершён — выходим
+		return
 	}
-	flag.Usage = printUsage // своя справка, чтобы был виден --schedule
+	flag.Usage = printUsage
 	flag.Parse()
 
-	// Если задан хотя бы один флаг — режим автоматизации без меню.
-	// Без флагов программа работает как раньше: интерактивные меню.
 	if flag.NFlag() > 0 {
 		runCLIMode()
 		return

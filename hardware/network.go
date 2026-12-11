@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-// getDNSServers получает список DNS‑серверов
 func getDNSServers() ([]string, error) {
 	var servers []string
 
@@ -18,21 +17,20 @@ func getDNSServers() ([]string, error) {
 		output, err := cmd.Output()
 		if err != nil {
 			return nil, fmt.Errorf("ошибка выполнения PowerShell команды: %v", err)
-	}
+		}
 
 		lines := strings.Split(strings.TrimSpace(string(output)), "\n")
 		for _, line := range lines {
 			line = strings.TrimSpace(line)
 			if line != "" {
 				servers = append(servers, line)
+			}
 		}
-	}
 	} else {
-		// Linux: читаем /etc/resolv.conf
 		data, err := os.ReadFile("/etc/resolv.conf")
 		if err != nil {
 			return nil, err
-	}
+		}
 
 		lines := strings.Split(string(data), "\n")
 		for _, line := range lines {
@@ -40,9 +38,9 @@ func getDNSServers() ([]string, error) {
 				parts := strings.Fields(line)
 				if len(parts) > 1 {
 					servers = append(servers, parts[1])
+				}
 			}
 		}
-	}
 	}
 
 	if len(servers) == 0 {
@@ -51,7 +49,6 @@ func getDNSServers() ([]string, error) {
 	return servers, nil
 }
 
-// DiagnoseNetwork получает информацию о сетевых настройках
 func DiagnoseNetwork() DiagnosticResult {
 	result := DiagnosticResult{Name: "Сеть"}
 	var sb strings.Builder

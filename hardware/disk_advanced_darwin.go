@@ -13,7 +13,6 @@ import (
 	"time"
 )
 
-// listDisksDarwin — имена физических дисков (disk0, disk1...) из diskutil list.
 func listDisksDarwin() []string {
 	out, err := exec.Command("diskutil", "list").Output()
 	if err != nil {
@@ -32,11 +31,8 @@ func listDisksDarwin() []string {
 	return disks
 }
 
-// physicalDisks — имя, которое ожидает disk_deep.go (RunSMARTDiagnostics).
 func physicalDisks() []string { return listDisksDarwin() }
 
-// CheckFileSystemInfo — проверка файловой системы (macOS: diskutil verifyVolume,
-// только чтение — безопасный аналог chkdsk /scan).
 func CheckFileSystemInfo() string {
 	out, err := exec.Command("diskutil", "verifyVolume", "/").CombinedOutput()
 	var b strings.Builder
@@ -51,7 +47,6 @@ func CheckFileSystemInfo() string {
 	return b.String()
 }
 
-// GetSSDWearInfo — объём записи за жизнь (TBW) и Percentage Used через smartctl.
 func GetSSDWearInfo() string {
 	smartPath, err := exec.LookPath("smartctl")
 	if err != nil {
@@ -94,7 +89,6 @@ func GetSSDWearInfo() string {
 			fmt.Fprintf(&b, "    Percentage Used: %d%% (%s)\n", doc.NVMe.PercentageUsed, status)
 		}
 		if doc.NVMe.DataUnitsWritten > 0 {
-			// 1 data unit NVMe = 1 000 000 * 512 байт
 			tbw := float64(doc.NVMe.DataUnitsWritten) * 512000 / 1e12
 			fmt.Fprintf(&b, "    Объём записи за жизнь: %.2f ТБ\n", tbw)
 		}
@@ -105,12 +99,10 @@ func GetSSDWearInfo() string {
 	return b.String()
 }
 
-// AnalyzeFragmentation — на macOS не применимо: APFS не требует дефрагментации.
 func AnalyzeFragmentation() string {
 	return "Анализ фрагментации: на macOS не применим — APFS не требует дефрагментации"
 }
 
-// BenchmarkDiskRandom — тест случайного доступа 4K (чистый Go, как на Linux).
 func BenchmarkDiskRandom() string {
 	dir := os.TempDir()
 	if wd, err := os.Getwd(); err == nil {

@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// GetDiskInfo — расширенная информация о дисках (macOS: diskutil list + df).
 func GetDiskInfo() string {
 	var b strings.Builder
 	if out, err := exec.Command("diskutil", "list").Output(); err == nil {

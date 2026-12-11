@@ -8,8 +8,6 @@ import (
 	"strings"
 )
 
-// CheckIntegrity — проверка целостности системных файлов (Linux).
-// Аналог sfc /scannow: debsums (Debian/Ubuntu) или rpm -Va (RPM-системы).
 func CheckSystemIntegrity() string {
 	if path, err := exec.LookPath("debsums"); err == nil {
 		out, err := exec.Command(path, "-s").CombinedOutput()

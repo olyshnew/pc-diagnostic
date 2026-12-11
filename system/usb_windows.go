@@ -8,12 +8,10 @@ import (
 	"strings"
 	"runtime"
 
-	// Для WMI на Windows
 	ole "github.com/go-ole/go-ole"
 	oleutil "github.com/go-ole/go-ole/oleutil"
 )
 
-// GetUSBInfo получает информацию о подключённых USB‑устройствах
 func GetUSBInfo() string {
 	var result strings.Builder
 
@@ -22,7 +20,7 @@ func GetUSBInfo() string {
 		out, err := cmd.Output()
 		if err != nil {
 			return "USB‑устройства: не удалось получить информацию (команда lsusb недоступна или требуются права root)"
-	}
+		}
 
 		lines := strings.Split(string(out), "\n")
 		result.WriteString("USB‑устройства (Linux):\n")
@@ -31,40 +29,37 @@ func GetUSBInfo() string {
 			trimmed := strings.TrimSpace(line)
 			if trimmed != "" {
 				result.WriteString("  " + trimmed + "\n")
+			}
 		}
-	}
 
 		if result.Len() <= len("USB‑устройства (Linux):\n") {
 			return "USB‑устройства: не обнаружены"
-	}
-	return result.String()
+		}
+		return result.String()
 
 	} else if runtime.GOOS == "windows" {
-		// Сначала пробуем WMI
 		devices, err := getUSBViaWMI()
 		if err == nil && len(devices) > 0 {
 			result.WriteString("USB‑устройства (WMI):\n")
 			for _, device := range devices {
 				result.WriteString("  " + device + "\n")
+			}
+			return result.String()
 		}
-		return result.String()
-	}
 
-		// Если WMI не сработал, пробуем PowerShell
 		devices, err = getUSBViaPowerShell()
 		if err == nil && len(devices) > 0 {
 			result.WriteString("USB‑устройства (PowerShell):\n")
 			for _, device := range devices {
 				result.WriteString("  " + device + "\n")
+			}
+			return result.String()
 		}
-		return result.String()
-	}
 	}
 
 	return "USB‑устройства: не удалось получить информацию"
 }
 
-// getUSBViaWMI получает USB‑устройства через WMI (Win32_USBHub)
 func getUSBViaWMI() ([]string, error) {
 	err := ole.CoInitialize(0)
 	if err != nil {
@@ -111,29 +106,28 @@ func getUSBViaWMI() ([]string, error) {
 		itemRaw, err := oleutil.CallMethod(results, "ItemIndex", i)
 		if err != nil {
 			continue
-	}
-	item := itemRaw.ToIDispatch()
-	defer item.Release()
+		}
+		item := itemRaw.ToIDispatch()
+		defer item.Release()
 
-	nameRaw, err := oleutil.GetProperty(item, "Name")
-	name := "Неизвестно"
-	if err == nil {
-		name = nameRaw.ToString()
-	}
+		nameRaw, err := oleutil.GetProperty(item, "Name")
+		name := "Неизвестно"
+		if err == nil {
+			name = nameRaw.ToString()
+		}
 
-	deviceIDRaw, err := oleutil.GetProperty(item, "DeviceID")
-	deviceID := "Неизвестно"
-	if err == nil {
-		deviceID = deviceIDRaw.ToString()
-	}
+		deviceIDRaw, err := oleutil.GetProperty(item, "DeviceID")
+		deviceID := "Неизвестно"
+		if err == nil {
+			deviceID = deviceIDRaw.ToString()
+		}
 
-	devices = append(devices, fmt.Sprintf("%s (ID: %s)", name, deviceID))
+		devices = append(devices, fmt.Sprintf("%s (ID: %s)", name, deviceID))
 	}
 
 	return devices, nil
 }
 
-// getUSBViaPowerShell получает USB‑устройства через PowerShell
 func getUSBViaPowerShell() ([]string, error) {
 	cmd := exec.Command("powershell", "-Command",
 		"Get-PnpDevice -Class USB | Where-Object {$_.Present -eq $true} | Select-Object -ExpandProperty Name")
@@ -149,7 +143,7 @@ func getUSBViaPowerShell() ([]string, error) {
 		trimmed := strings.TrimSpace(line)
 		if trimmed != "" && trimmed != "Name" {
 			devices = append(devices, trimmed)
-	}
+		}
 	}
 
 	if len(devices) == 0 {

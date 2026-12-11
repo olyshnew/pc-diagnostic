@@ -14,7 +14,6 @@ func DiagnoseTemperature() DiagnosticResult {
 		Name: "Температура компонентов",
 	}
 
-	// WMI через PowerShell — тот же метод, что в monitor/collector.go
 	cmd := exec.Command("powershell", "-NoProfile", "-Command",
 		`Get-WmiObject MSAcpi_ThermalZoneTemperature -Namespace root/wmi | Select-Object -ExpandProperty CurrentTemperature`)
 	out, err := cmd.Output()
@@ -29,7 +28,6 @@ func DiagnoseTemperature() DiagnosticResult {
 		return result
 	}
 
-	// WMI может вернуть несколько значений — построчно
 	lines := strings.Split(outStr, "\n")
 	var sb strings.Builder
 	found := false
@@ -39,7 +37,6 @@ func DiagnoseTemperature() DiagnosticResult {
 		if line == "" {
 			continue
 		}
-		// Значение в десятых долях Кельвина
 		tempK, err := strconv.ParseFloat(line, 64)
 		if err != nil {
 			continue

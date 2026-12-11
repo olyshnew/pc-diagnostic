@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// GetUSBInfo — список USB-устройств (macOS: system_profiler SPUSBDataType).
 func GetUSBInfo() string {
 	out, err := exec.Command("system_profiler", "SPUSBDataType").Output()
 	if err != nil {
@@ -26,7 +25,7 @@ func GetUSBInfo() string {
 			strings.Contains(t, "Manufacturer:"),
 			strings.Contains(t, "Serial Number"):
 			b.WriteString("  " + t + "\n")
-		case !strings.Contains(t, ":"): // заголовок устройства (например, USB31Bus)
+		case !strings.Contains(t, ":"):
 			b.WriteString(line + "\n")
 		}
 	}

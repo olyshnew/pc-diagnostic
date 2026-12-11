@@ -1,6 +1,3 @@
-// Package web — Basic Auth для веб-дашборда.
-// Учётные данные читаются из секции "web" в config.json.
-// Пустой пароль = авторизация выключена (с предупреждением в консоли).
 package web
 
 import (
@@ -9,7 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
-	)
+)
 
 type webAuthConfig struct {
 	Login    string `json:"login"`
@@ -20,8 +17,6 @@ type webRootConfig struct {
 	Web webAuthConfig `json:"web"`
 }
 
-// loadAuth возвращает логин и пароль для Basic Auth.
-// Пустой пароль означает, что авторизация отключена.
 func loadAuth() (string, string) {
 	raw, err := os.ReadFile("config.json")
 	if err != nil {
@@ -34,8 +29,6 @@ func loadAuth() (string, string) {
 	return cfg.Web.Login, cfg.Web.Password
 }
 
-// withBasicAuth оборачивает HTTP-обработчик проверкой Basic Auth.
-// Если пароль не задан в config.json — возвращает обработчик как есть.
 func withBasicAuth(next http.Handler) http.Handler {
 	login, password := loadAuth()
 
@@ -46,7 +39,7 @@ func withBasicAuth(next http.Handler) http.Handler {
 	}
 
 	if login == "" {
-		login = "admin" // логин по умолчанию, если указан только пароль
+		login = "admin"
 	}
 
 	fmt.Printf("[✓] Веб-интерфейс защищён Basic Auth (логин: %s)\n", login)

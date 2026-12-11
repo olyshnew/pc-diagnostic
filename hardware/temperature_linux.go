@@ -1,4 +1,5 @@
 //go:build linux
+
 package hardware
 
 import (
@@ -9,7 +10,6 @@ import (
 	"strings"
 )
 
-// DiagnoseTemperature читает температуру из sysfs
 func DiagnoseTemperature() DiagnosticResult {
 	result := DiagnosticResult{Name: "Температура (Linux)"}
 	var sb strings.Builder
@@ -29,7 +29,7 @@ func DiagnoseTemperature() DiagnosticResult {
 	for _, dir := range thermalDirs {
 		if !dir.IsDir() || !strings.HasPrefix(dir.Name(), "thermal_zone") {
 			continue
-	}
+		}
 
 		typePath := filepath.Join(basePath, dir.Name(), "type")
 		tempPath := filepath.Join(basePath, dir.Name(), "temp")
@@ -37,12 +37,12 @@ func DiagnoseTemperature() DiagnosticResult {
 		typeData, err := os.ReadFile(typePath)
 		if err != nil {
 			continue
-	}
+		}
 
 		tempData, err := os.ReadFile(tempPath)
 		if err != nil {
 			continue
-	}
+		}
 
 		sensorType := strings.TrimSpace(string(typeData))
 		tempStr := strings.TrimSpace(string(tempData))
@@ -50,11 +50,11 @@ func DiagnoseTemperature() DiagnosticResult {
 		tempC, err := strconv.ParseFloat(tempStr, 64)
 		if err != nil {
 			continue
-	}
-	tempC /= 1000 // конвертируем из миллиградусов
+		}
+		tempC /= 1000
 
-	sb.WriteString(fmt.Sprintf("  %s: %.1f°C\n", sensorType, tempC))
-	foundSensors = true
+		sb.WriteString(fmt.Sprintf("  %s: %.1f°C\n", sensorType, tempC))
+		foundSensors = true
 	}
 
 	if !foundSensors {

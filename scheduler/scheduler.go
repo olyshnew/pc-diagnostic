@@ -1,5 +1,3 @@
-// Package scheduler — автоматический сбор метрик по расписанию
-// с записью в CSV-журнал.
 package scheduler
 
 import (
@@ -27,13 +25,7 @@ type rootConfig struct {
 	Schedule scheduleConfig `json:"schedule"`
 }
 
-// RunIfRequested проверяет, запрошен ли фоновый сбор: флагом --schedule
-// или секцией "schedule": {"enabled": true} в config.json.
-// Если запуск не нужен — сразу возвращает false (обычный запуск программы).
 func RunIfRequested() bool {
-	// --schedule имеет приоритет: если с ним переданы другие флаги — предупредим.
-	
-
 	interval, start := resolveInterval()
 	if !start {
 		return false
@@ -42,9 +34,6 @@ func RunIfRequested() bool {
 	return true
 }
 
-
-// resolveInterval определяет интервал и факт запуска.
-// Приоритет: флаг --schedule (со значением или без), затем config.json.
 func resolveInterval() (time.Duration, bool) {
 	flagSeen := false
 	flagVal := 0
@@ -52,7 +41,6 @@ func resolveInterval() (time.Duration, bool) {
 		arg := os.Args[i]
 		if arg == "--schedule" {
 			flagSeen = true
-			// значение может стоять отдельным аргументом: --schedule 30
 			if i+1 < len(os.Args) {
 				if d, err := strconv.Atoi(os.Args[i+1]); err == nil && d >= 5 {
 					flagVal = d
@@ -70,8 +58,6 @@ func resolveInterval() (time.Duration, bool) {
 	}
 
 	if flagSeen {
-	// Предупреждаем, только если --schedule действительно передан
-		// вместе с другими флагами.
 		for _, a := range os.Args[1:] {
 			if strings.HasPrefix(a, "--") && !strings.HasPrefix(a, "--schedule") {
 				fmt.Println("[i] Флаг --schedule имеет приоритет: остальные флаги проигнорированы.")
@@ -87,7 +73,6 @@ func resolveInterval() (time.Duration, bool) {
 		return time.Duration(iv) * time.Second, true
 	}
 
-	// Без флага — только config.json.
 	if cfg, ok := readConfig(); ok && cfg.Enabled {
 		iv := cfg.IntervalSeconds
 		if iv < 5 {
@@ -98,8 +83,6 @@ func resolveInterval() (time.Duration, bool) {
 	return 60 * time.Second, false
 }
 
-// readConfig читает секцию schedule из config.json (мягко: файл может
-// отсутствовать или не содержать секции — это не ошибка).
 func readConfig() (scheduleConfig, bool) {
 	raw, err := os.ReadFile("config.json")
 	if err != nil {
@@ -112,8 +95,6 @@ func readConfig() (scheduleConfig, bool) {
 	return cfg.Schedule, true
 }
 
-// statsMap снимает метрики через monitor.GetStats и добавляет статусы —
-// тот же приём, что в веб-обработчике /api/stats.
 func statsMap() map[string]interface{} {
 	data, _ := json.Marshal(monitor.GetStats())
 	var m map[string]interface{}
@@ -163,8 +144,6 @@ func csvRow(m map[string]interface{}, now time.Time) string {
 	)
 }
 
-// colorize окрашивает статус для консоли: Normal зелёный,
-// Warning жёлтый, Critical красный, Unknown серый.
 func colorize(s string) string {
 	colors := map[string]string{
 		"Normal":   "\033[32m",
@@ -175,8 +154,6 @@ func colorize(s string) string {
 	return colors[s] + s + "\033[0m"
 }
 
-// Run запускает бесконечный сбор: первый снимок сразу, дальше по тикеру.
-// Остановка — Ctrl+C, журнал корректно закрывается.
 func Run(interval time.Duration) {
 	fmt.Printf("[•] Сбор по расписанию: снимок каждые %v, журнал: %s\n", interval, logFile)
 	fmt.Println("    Остановка: Ctrl+C")
@@ -214,12 +191,12 @@ func Run(interval time.Duration) {
 			colorize(getS(m, "status_overall")),
 		)
 	}
-statsMap()                        // первый прогрев: сенсор отдаёт ноль
-time.Sleep(1500 * time.Millisecond)
-statsMap()                        // второй прогрев — уже с реальной температурой
 
+	statsMap()
+	time.Sleep(1500 * time.Millisecond)
+	statsMap()
 
-	snapshot() // первый снимок сразу, без ожидания тика
+	snapshot()
 	t := time.NewTicker(interval)
 	defer t.Stop()
 	for {

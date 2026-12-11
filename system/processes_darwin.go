@@ -18,7 +18,6 @@ type procRowDarwin struct {
 	mem  float64
 }
 
-// GetProcessesInfo — топ-10 процессов по накопленному CPU и по RAM (gopsutil).
 func GetProcessesInfo() string {
 	procs, err := process.Processes()
 	if err != nil {
@@ -55,7 +54,6 @@ func GetProcessesInfo() string {
 	return b.String()
 }
 
-// GetServicesInfo — службы macOS: задачи launchd (launchctl list).
 func GetServicesInfo() string {
 	out, err := exec.Command("launchctl", "list").Output()
 	if err != nil {
@@ -71,7 +69,6 @@ func GetServicesInfo() string {
 	return fmt.Sprintf("Службы (launchd): всего задач %d\nПримечание: службы в macOS управляются launchd —\nстатусы ошибок запуска видны в колонке статуса launchctl list", count)
 }
 
-// GetUpdatesInfo — установленные обновления ОС (softwareupdate --history).
 func GetUpdatesInfo() string {
 	out, err := exec.Command("softwareupdate", "--history").Output()
 	if err != nil {

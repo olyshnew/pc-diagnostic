@@ -7,17 +7,12 @@ import (
 	"strings"
 )
 
-// runPS выполняет PowerShell-команду и возвращает вывод как строку.
-// Кодировка принудительно UTF-8 — иначе русские названия процессов
-// и служб на Windows превращаются в кракозябры.
 func runPS(command string) (string, error) {
 	full := `[Console]::OutputEncoding=[Text.Encoding]::UTF8; ` + command
 	out, err := exec.Command("powershell", "-NoProfile", "-Command", full).Output()
 	return string(out), err
 }
 
-// GetProcessesInfo получает информацию о запущенных процессах:
-// топ-10 по CPU и топ-10 по памяти.
 func GetProcessesInfo() string {
 	var result strings.Builder
 
@@ -35,8 +30,6 @@ func GetProcessesInfo() string {
 		return "Процессы: не удалось получить информацию для текущей ОС"
 	}
 
-	// Топ-10 по CPU. Фильтр по $null нужен: у свежезапущенных процессов
-	// счётчик CPU ещё не заполнен и сортировать их бессмысленно.
 	psTop := `Get-Process | Where-Object { $_.CPU -ne $null } | ` +
 		`Sort-Object CPU -Descending | Select-Object -First 10 ` +
 		`@{n='Имя';e={$_.ProcessName}}, ` +
@@ -52,7 +45,6 @@ func GetProcessesInfo() string {
 	result.WriteString("Процессы — топ-10 по CPU:\n")
 	result.WriteString(strings.TrimSpace(out) + "\n")
 
-	// Топ-10 по памяти
 	psRam := `Get-Process | Sort-Object WorkingSet64 -Descending | ` +
 		`Select-Object -First 10 ` +
 		`@{n='Имя';e={$_.ProcessName}}, ` +
@@ -69,8 +61,6 @@ func GetProcessesInfo() string {
 	return result.String()
 }
 
-// GetServicesInfo получает сводку по службам:
-// общая статистика + службы с автозапуском, упавшие с ошибкой.
 func GetServicesInfo() string {
 	if runtime.GOOS != "windows" {
 		return "Службы: доступно только на Windows"
@@ -78,7 +68,6 @@ func GetServicesInfo() string {
 
 	var result strings.Builder
 
-	// Общая статистика
 	psStats := `$all = Get-Service; ` +
 		`$running = ($all | Where-Object {$_.Status -eq 'Running'}).Count; ` +
 		`$stopped = ($all | Where-Object {$_.Status -eq 'Stopped'}).Count; ` +
@@ -91,9 +80,6 @@ func GetServicesInfo() string {
 		result.WriteString("Службы: не удалось получить статистику\n")
 	}
 
-	// Автозапуск, но не запущены с кодом ошибки — признак проблем.
-	// Фильтр по ExitCode отсеивает службы, которые стоят легитимно
-	// (отложенный старт, триггеры запуска).
 	psAuto := `Get-WmiObject Win32_Service | ` +
 		`Where-Object { $_.StartMode -eq 'Auto' -and $_.State -ne 'Running' -and $_.ExitCode -ne 0 } | ` +
 		`Sort-Object DisplayName | Select-Object -First 15 ` +
@@ -115,7 +101,6 @@ func GetServicesInfo() string {
 	return result.String()
 }
 
-// GetUpdatesInfo получает список установленных обновлений ОС.
 func GetUpdatesInfo() string {
 	if runtime.GOOS != "windows" {
 		return "Обновления ОС: доступно только на Windows"
@@ -138,10 +123,8 @@ func GetUpdatesInfo() string {
 	return "Обновления ОС:\n" + strings.TrimSpace(out) + "\n"
 }
 
-// GetProcesses — оставлена для совместимости, если она использовалась где-то ещё.
-// Актуальная версия для отчётов — GetProcessesInfo.
 func GetProcesses() string {
 	return GetProcessesInfo()
 }
 
-var _ = fmt.Sprintf // заглушка, чтобы импорт fmt не мешал, если уберёте строку с ним
+var _ = fmt.Sprintf

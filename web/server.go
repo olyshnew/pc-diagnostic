@@ -10,9 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
-	
 	"time"
-	
 
 	"pc-diagnostic/hardware"
 	"pc-diagnostic/monitor"
@@ -20,9 +18,76 @@ import (
 	"pc-diagnostic/system"
 	"pc-diagnostic/utils"
 	"pc-diagnostic/thresholds"
-		"pc-diagnostic/baseline"
-
+	"pc-diagnostic/baseline"
 )
+
+const baseCSS = `
+body {
+  font-family: Georgia, 'Times New Roman', serif;
+  background-color: #1a120b;
+  background-image:
+    linear-gradient(45deg, #221709 25%, transparent 25%, transparent 75%, #221709 75%),
+    linear-gradient(45deg, #221709 25%, transparent 25%, transparent 75%, #221709 75%);
+  background-size: 96px 96px;
+  background-position: 0 0, 48px 48px;
+  color: #f5ead6;
+  padding: 20px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+a { color: #d9a94a; }
+a:hover { color: #f0c96a; }
+.top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+h1.plaque {
+  display: inline-block;
+  background: linear-gradient(180deg, #f4d78a, #b8860b);
+  color: #2b1a08;
+  border: 1px solid #8a5a1e;
+  border-radius: 6px;
+  padding: 8px 22px;
+  font-size: 26px;
+  margin: 10px 0;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.5);
+}
+.card {
+  background: rgba(20, 13, 7, 0.92);
+  border: 1px solid #5a3a1a;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+}
+h2 { color: #d9a94a; border-left: 4px solid #b8860b; padding-left: 10px; margin-top: 0; }
+h3 { color: #e8c877; }
+pre {
+  background: #120b05;
+  border: 1px solid #3a2410;
+  border-radius: 5px;
+  padding: 12px;
+  color: #e9dcbb;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.error { color: #ff6b5e; }
+.btn-exit {
+  background: linear-gradient(180deg, #8f2f22, #6b1f15);
+  color: #f5ead6;
+  border: 1px solid #a4442f;
+  padding: 8px 20px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 14px;
+  font-family: Georgia, serif;
+  transition: background 0.2s;
+}
+.btn-exit:hover { background: linear-gradient(180deg, #a83a2a, #7d2a1c); }
+.btn-exit { color: #f5e2d0; }
+footer { margin-top: 40px; color: #9a8660; text-align: center; }
+footer hr { border: none; border-top: 1px solid #3a2410; }
+`
 
 type PageData struct {
 	Title      string
@@ -51,7 +116,6 @@ func openBrowser(url string) {
 	}
 }
 
-
 func StartServer() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", landingHandler)
@@ -59,17 +123,19 @@ func StartServer() {
 	mux.HandleFunc("/api/diagnostic", apiDiagnosticHandler)
 	mux.HandleFunc("/monitor", monitorHandler)
 	mux.HandleFunc("/api/stats", statsHandler)
-		mux.HandleFunc("/api/disk", apiDiskHandler)
+	mux.HandleFunc("/api/disk", apiDiskHandler)
 	mux.HandleFunc("/disks", disksPageHandler)
 	mux.HandleFunc("/api/archives", apiArchivesHandler)
 	mux.HandleFunc("/api/archives/compare", apiArchivesCompareHandler)
 	mux.HandleFunc("/archives", archivesPageHandler)
 	mux.HandleFunc("/api/history", apiHistoryHandler)
 	mux.HandleFunc("/history", historyPageHandler)
-		mux.HandleFunc("/api/summary", apiSummaryHandler)
+	mux.HandleFunc("/api/summary", apiSummaryHandler)
 	mux.HandleFunc("/summary", summaryPageHandler)
 
 	mux.HandleFunc("/api/baseline", apiBaselineHandler)
+	mux.HandleFunc("/baseline", baselinePageHandler)
+	mux.HandleFunc("/about", aboutPageHandler)
 
 	mux.HandleFunc("/stress", stressPageHandler)
 	mux.HandleFunc("/api/stress/start", stressStartHandler)
@@ -161,8 +227,7 @@ func shutdownHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 }
-	// apiBaselineHandler возвращает дельту текущих метрик относительно
-// последнего сохранённого baseline-снимка (без создания нового).
+
 func apiBaselineHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 
@@ -173,11 +238,10 @@ func apiBaselineHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _ = w.Write([]byte("Baseline-снимка ещё нет. Скачайте отчёт (кнопки экспорта на странице «Диагностика») — снимок создастся автоматически.\n"))
 }
+
 func statsHandler(w http.ResponseWriter, r *http.Request) {
 	stats := monitor.GetStats()
 
-	// Оборачиваем статистику в map, чтобы добавить статусы,
-	// не завися от внутреннего типа структуры monitor.Stats.
 	data, _ := json.Marshal(stats)
 	var m map[string]interface{}
 	_ = json.Unmarshal(data, &m)
@@ -212,8 +276,6 @@ func stripFirstLine(text string) string {
 	return strings.TrimSpace(text)
 }
 
-// =================== ЛЕНДИНГ ===================
-
 func landingHandler(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/" {
 		http.NotFound(w, r)
@@ -228,17 +290,43 @@ func landingHandler(w http.ResponseWriter, r *http.Request) {
 <meta charset="UTF-8">
 <title>Диагностика ПК</title>
 <style>
-body { font-family: Arial, sans-serif; background:#f5f7fa; color:#333; padding: 20px; max-width: 700px; margin: 0 auto; }
-h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
-.nav-card { background:white; border-radius:8px; padding:30px; margin:20px 0; box-shadow:0 2px 5px rgba(0,0,0,0.1); text-align:center; transition: transform 0.2s, box-shadow 0.2s; }
-.nav-card:hover { transform: translateY(-3px); box-shadow:0 4px 12px rgba(0,0,0,0.15); }
-.nav-card a { text-decoration: none; color: #2c3e50; display: block; }
-.nav-card h2 { color: #3498db; margin: 0 0 8px 0; }
-.nav-card p { color: #777; margin: 0; }
-footer { margin-top:40px; color:#777; text-align:center; }
-.top-bar { display: flex; justify-content: space-between; align-items: center; }
-.btn-exit { background:#e74c3c; color:white; border:none; padding:8px 20px; border-radius:5px; cursor:pointer; font-size:14px; transition: background 0.2s; }
-.btn-exit:hover { background:#c0392b; }
+` + baseCSS + `
+h1.plaque { font-size: 30px; }
+.nav-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 3px;
+  background: #0d0906;
+  border: 2px solid #3a2410;
+  margin: 20px 0;
+}
+.nav-cell a {
+  display: block;
+  text-decoration: none;
+  color: #d9a94a;
+  padding: 26px 12px;
+  text-align: center;
+  background: #241708;
+  border: 1px solid #4a2f14;
+  transition: background 0.2s, color 0.2s;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.nav-cell:nth-child(even) a { background: #1a1005; }
+.nav-cell a:hover { background: #3a2410; color: #f0c96a; }
+.nav-cell .piece { font-size: 34px; display: block; margin-bottom: 8px; color: #d9a94a; }
+.nav-cell h2 { color: #e8c877; border: none; padding: 0; margin: 0 0 6px 0; font-size: 18px; }
+.nav-cell p { color: #9a8660; margin: 0; font-size: 13px; font-family: Arial, sans-serif; }
+.slogan {
+  text-align: center;
+  font-size: 26px;
+  letter-spacing: 2px;
+  color: #d9a94a;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+  margin: 30px 0 10px 0;
+}
 </style>
 <script>
 var heartbeatTimer = null;
@@ -252,7 +340,7 @@ function startHeartbeat() {
             if (!alive) return;
             alive = false;
             if (heartbeatTimer) clearInterval(heartbeatTimer);
-            document.body.innerHTML = '<div style="text-align:center; padding-top:100px;">' +
+            document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;">' +
                 '<h2>Сервер остановлен</h2>' +
                 '<p>Вернитесь в консоль и запустите веб-режим снова.</p></div>';
         });
@@ -266,27 +354,30 @@ document.addEventListener('visibilitychange', function() {
 });
 
 function doExit() {
-    document.body.innerHTML = '<div style="text-align:center; padding-top:100px;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
+    document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
     fetch('/shutdown');
 }
 </script>
 </head>
 <body>
 <div class="top-bar">
-<h1>🖥️ Диагностика ПК</h1>
-<button class="btn-exit" onclick="doExit()">✖ Выход</button>
+<h1 class="plaque">&#9818; Диагностика ПК</h1>
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
 </div>
-<p>Выберите режим:</p>
-<div class="nav-card"><a href="/diagnostic"><h2>📋 Диагностика ПК</h2><p>Полный отчёт об оборудовании и системе</p></a></div>
-<div class="nav-card"><a href="/summary"><h2>⚡ Краткая сводка</h2><p>Одна строка на модуль диагностики</p></a></div>
+<p style="color:#9a8660;">Выберите режим:</p>
+<div class="nav-grid">
+<div class="nav-cell"><a href="/diagnostic"><span class="piece">&#9819;</span><h2>Диагностика ПК</h2><p>Полный отчёт об оборудовании и системе</p></a></div>
+<div class="nav-cell"><a href="/summary"><span class="piece">&#9821;</span><h2>Краткая сводка</h2><p>Одна строка на модуль диагностики</p></a></div>
+<div class="nav-cell"><a href="/monitor"><span class="piece">&#9822;</span><h2>Мониторинг</h2><p>Показатели в реальном времени</p></a></div>
+<div class="nav-cell"><a href="/stress"><span class="piece">&#9819;</span><h2>Стресс-тесты</h2><p>Нагрузочные тесты CPU, RAM и диска</p></a></div>
+<div class="nav-cell"><a href="/disks"><span class="piece">&#9820;</span><h2>Диски</h2><p>Круговые диаграммы занятого места</p></a></div>
+<div class="nav-cell"><a href="/archives"><span class="piece">&#9823;</span><h2>Архивы</h2><p>Сравнение отчётов между прогонами</p></a></div>
+<div class="nav-cell"><a href="/history"><span class="piece">&#9822;</span><h2>История мониторинга</h2><p>Сводка по журналу наблюдения</p></a></div>
+<div class="nav-cell"><a href="/baseline"><span class="piece">&#9812;</span><h2>Baseline</h2><p>Отклонение от эталонного снимка</p></a></div>
+</div>
+<p style="text-align:center; margin:10px 0;"><a href="/about" style="color:#9a8660; font-size:14px;">&#9817;&#xFE0E; Справка / О программе</a></p>
 
-<div class="nav-card"><a href="/monitor"><h2>📊 Мониторинг</h2><p>Показатели в реальном времени</p></a></div>
-<div class="nav-card"><a href="/stress"><h2>🔥 Стресс-тесты</h2><p>Нагрузочные тесты CPU, RAM и диска</p></a></div>
-<div class="nav-card"><a href="/disks"><h2>💾 Диски</h2><p>Круговые диаграммы занятого места</p></a></div>
-<div class="nav-card"><a href="/archives"><h2>🗂️ Архивы</h2><p>Сравнение отчётов между прогонами</p></a></div>
-<div class="nav-card"><a href="/history"><h2>📈 История мониторинга</h2><p>Сводка по журналу наблюдения</p></a></div>
-
-
+<div class="slogan">Диагностика и мониторинг оборудования организации</div>
 <footer><hr><p>Диагностика ПК &copy; 2026</p></footer>
 <script>
 startHeartbeat();
@@ -296,8 +387,6 @@ startHeartbeat();
 
 	_, _ = w.Write([]byte(html))
 }
-
-// =================== ДИАГНОСТИКА — СТРАНИЦА ЗАГРУЗКИ ===================
 
 func renderHandler(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/diagnostic" {
@@ -313,24 +402,21 @@ func renderHandler(w http.ResponseWriter, r *http.Request) {
 <meta charset="UTF-8">
 <title>Диагностика ПК</title>
 <style>
-body { font-family: Arial, sans-serif; background:#f5f7fa; color:#333; padding: 20px; }
-h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
-h2 { color: #34495e; border-left: 4px solid #3498db; padding-left: 10px; }
-h3 { color: #2c3e50; margin-top: 20px; }
-pre { background:#f4f4f4; padding:10px; border-radius:5px; white-space: pre-wrap; word-wrap: break-word; font-size: 14px; line-height: 1.5; }
-.error { color: #c0392b; }
-.nav-links a { color: #3498db; text-decoration: none; margin-right: 15px; }
+` + baseCSS + `
+.nav-links a { color: #d9a94a; text-decoration: none; margin-right: 15px; }
 .nav-links a:hover { text-decoration: underline; }
-.top-bar { display: flex; justify-content: space-between; align-items: center; }
-.btn-exit { background:#e74c3c; color:white; border:none; padding:8px 20px; border-radius:5px; cursor:pointer; font-size:14px; transition: background 0.2s; }
-.btn-exit:hover { background:#c0392b; }
-.card { background:white; border-radius:8px; padding:20px; margin-bottom:20px; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
-.spinner { width: 50px; height: 50px; border: 5px solid #e0e0e0; border-top: 5px solid #3498db; border-radius: 50%; animation: spin 1s linear infinite; margin: 30px auto; }
+.spinner {
+  width: 50px; height: 50px;
+  border: 5px solid #3a2410;
+  border-top: 5px solid #d9a94a;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 30px auto;
+}
 @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 #loading { text-align: center; padding: 40px; }
-#loading p { color: #777; margin-top: 15px; }
-.progress-msg { color: #3498db; font-size: 16px; margin-top: 10px; min-height: 24px; }
-footer { margin-top:40px; color:#777; text-align:center; }
+#loading p { color: #9a8660; margin-top: 15px; }
+.progress-msg { color: #e8c877; font-size: 16px; margin-top: 10px; min-height: 24px; }
 </style>
 <script>
 var heartbeatTimer = null;
@@ -344,7 +430,7 @@ function startHeartbeat() {
             if (!alive) return;
             alive = false;
             if (heartbeatTimer) clearInterval(heartbeatTimer);
-            document.body.innerHTML = '<div style="text-align:center; padding-top:100px;">' +
+            document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;">' +
                 '<h2>Сервер остановлен</h2>' +
                 '<p>Вернитесь в консоль и запустите веб-режим снова.</p></div>';
         });
@@ -353,19 +439,19 @@ function startHeartbeat() {
 
 document.addEventListener('visibilitychange', function() {
     if (!document.hidden && alive) {
-        fetch('/heartbeat').catch(function() {});
+        fetch('/heartbeat').then(function() {}).catch(function() {});
     }
 });
 
 function doExit() {
-    document.body.innerHTML = '<div style="text-align:center; padding-top:100px;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
+    document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
     fetch('/shutdown');
 }
 
 var progressMessages = [
     "Сбор данных об оборудовании...",
     "Проверка драйверов, автозагрузки, USB...",
-    "Проверка целостности системы (sfc /scannow)... ≈ 5-15 мин",
+    "Проверка целостности системы (sfc /scannow)... ок. 5-15 мин",
     "Тест скорости интернета...",
     "Проверка дисков (SMART)...",
     "Тест скорости диска...",
@@ -376,13 +462,22 @@ var progressInterval;
 
 function startProgress() {
     var el = document.getElementById('progress-text');
+    var start = Date.now();
+    var i = 0;
     progressInterval = setInterval(function() {
-        if (msgIndex < progressMessages.length) {
-            el.textContent = progressMessages[msgIndex];
-            msgIndex++;
+        var secs = Math.floor((Date.now() - start) / 1000);
+        var mm = Math.floor(secs / 60);
+        var ss = secs % 60;
+        var t = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
+        if (i < progressMessages.length) {
+            el.textContent = progressMessages[i];
+            i++;
+        } else {
+            el.textContent = 'Сбор данных продолжается... прошло ' + t + ' (обычно 5–15 минут)';
         }
-    }, 3000);
+    }, 1000);
 }
+
 
 function stopProgress() {
     clearInterval(progressInterval);
@@ -399,20 +494,21 @@ function loadDiagnostics() {
         .catch(function(err) {
             stopProgress();
             document.getElementById('loading').innerHTML =
-                '<h2 style="color:#e74c3c;">Ошибка</h2><p>Не удалось получить данные: ' + err + '</p>';
+                '<h2 style="color:#ff6b5e;">Ошибка</h2><p>Не удалось получить данные: ' + err + '</p>';
         });
 }
 </script>
 </head>
 <body>
 <div class="top-bar">
-<h1>🖥️ Отчёт диагностики ПК</h1>
-<button class="btn-exit" onclick="doExit()">✖ Выход</button>
+<h1 class="plaque">&#9818; Отчёт диагностики ПК</h1>
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
 </div>
 <div class="nav-links" style="margin-bottom:15px;">
-<a href="/">← Главная</a>
-<a href="/monitor">📊 Мониторинг</a>
-<span style="color:#777;">Экспорт:</span>
+<a href="/">&#8592; Главная</a>
+<a href="/monitor">&#9822; Мониторинг</a>
+
+<span style="color:#9a8660;">Экспорт:</span>
 <a href="/api/report?format=txt">TXT</a>
 <a href="/api/report?format=json">JSON</a>
 <a href="/api/report?format=csv">CSV</a>
@@ -421,7 +517,7 @@ function loadDiagnostics() {
 
 <div id="loading">
     <div class="card">
-        <h2>⏳ Сбор данных диагностики</h2>
+        <h2>&#8987; Сбор данных диагностики</h2>
         <div class="spinner"></div>
         <div class="progress-msg" id="progress-text">Подготовка...</div>
         <p>Это может занять 5–15 минут (особенно проверка целостности системы).</p>
@@ -430,9 +526,7 @@ function loadDiagnostics() {
 
 <div id="results"></div>
 
-<footer style="margin-top:40px; color:#777; text-align:center;">
-<hr><p>Диагностика ПК &copy; 2026</p>
-</footer>
+<footer><hr><p>Диагностика ПК &copy; 2026</p></footer>
 
 <script>
 startHeartbeat();
@@ -444,8 +538,6 @@ loadDiagnostics();
 
 	_, _ = w.Write([]byte(html))
 }
-
-// =================== ДИАГНОСТИКА — API (ВЫПОЛНЯЕТ РАБОТУ) ===================
 
 func apiDiagnosticHandler(w http.ResponseWriter, r *http.Request) {
 	stopKeeper := make(chan struct{})
@@ -469,14 +561,14 @@ func apiDiagnosticHandler(w http.ResponseWriter, r *http.Request) {
 	utils.Println(utils.Info("[•] [Веб] Сбор системной информации..."))
 	sysInfo := map[string]string{
 		"Вентиляторы и напряжения": hardware.GetSensorsInfo(),
-		"Диски":              system.GetDiskInfo(),
-		"Материнская плата":  system.GetMainboardInfo(),
-		"Драйверы":           system.GetDriversInfo(),
-		"USB-устройства":     system.GetUSBInfo(),
+		"Диски":                    system.GetDiskInfo(),
+		"Материнская плата":        system.GetMainboardInfo(),
+		"Драйверы":                 system.GetDriversInfo(),
+		"USB-устройства":           system.GetUSBInfo(),
 		"Автозагрузка":             system.GetAutostartInfo(),
 		"Процессы":                 system.GetProcessesInfo(),
 		"Службы":                   system.GetServicesInfo(),
-		"Обновления и пакеты":            system.GetUpdatesInfo(),
+		"Обновления и пакеты":      system.GetUpdatesInfo(),
 		"Целостность системы":      system.CheckSystemIntegrity(),
 		"Скорость интернета":       system.TestInternetSpeed(),
 		"Звуковые устройства":      system.GetAudioInfo(),
@@ -507,10 +599,8 @@ func apiDiagnosticHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	utils.Println(utils.Success("[✓] [Веб] Отчёт сформирован."))
 
-	// Собираем структурированный отчёт для экспорта (TXT/JSON/CSV/HTML)
 	structured := report.BuildFromHardware(hwResults)
 
-	// Фиксированный порядок секций (обход map даёт случайный порядок)
 	sysOrder := []string{
 		"Вентиляторы и напряжения",
 		"Диски",
@@ -579,7 +669,7 @@ func apiDiagnosticHandler(w http.ResponseWriter, r *http.Request) {
 		for _, key := range sysOrder {
 			val := sysInfo[key]
 			if strings.TrimSpace(val) == "" {
-				continue // секция не заполнена — не рисуем пустой заголовок
+				continue
 			}
 			safeKey := template.HTMLEscapeString(key)
 			cleanVal := stripFirstLine(val)
@@ -613,10 +703,6 @@ func apiDiagnosticHandler(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte(html.String()))
 }
 
-// =================== ЭКСПОРТ ОТЧЁТА ===================
-
-// apiReportHandler отдаёт последний сформированный отчёт в выбранном формате.
-// Формат: /api/report?format=json|csv|html|txt (по умолчанию json).
 func apiReportHandler(w http.ResponseWriter, r *http.Request) {
 	mu.Lock()
 	ready := lastReportReady
@@ -650,16 +736,12 @@ func apiReportHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Ошибка формирования отчёта: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	// Скачивание отчёта из веба = сохранение отчёта в консоли:
-	// фиксируем baseline-снимок и печатаем дельту в консоль сервера.
 	baseline.Run("")
 
 	w.Header().Set("Content-Type", mime)
 	w.Header().Set("Content-Disposition", `attachment; filename="diagnostic_report.`+rep2.Ext()+`"`)
 	_, _ = w.Write(data)
 }
-
-// =================== МОНИТОРИНГ ===================
 
 func monitorHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -670,35 +752,40 @@ func monitorHandler(w http.ResponseWriter, r *http.Request) {
 <meta charset="UTF-8">
 <title>Мониторинг — Диагностика ПК</title>
 <style>
-body { font-family: Arial, sans-serif; background:#f5f7fa; color:#333; padding: 20px; max-width: 900px; margin: 0 auto; }
-h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
-h2 { color: #34495e; border-left: 4px solid #3498db; padding-left: 10px; }
-.card { background:white; border-radius:8px; padding:20px; margin-bottom:20px; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
+` + baseCSS + `
 .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; }
-.stat-card { background:#f8f9fa; border-radius:8px; padding:15px; text-align:center; }
-.stat-value { font-size: 28px; font-weight: bold; margin: 5px 0; transition: color 0.5s; }
-.stat-label { color: #666; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
-.stat-sub { color: #888; font-size: 12px; margin-top: 4px; }
-.progress-bar { background:#e0e0e0; border-radius:4px; overflow:hidden; height: 20px; margin-top:8px; }
-.progress-fill { height: 100%; border-radius:4px; transition: width 0.5s ease, background 0.5s ease; }
+.stat-card {
+  background: #120b05;
+  border: 1px solid #4a2f14;
+  border-radius: 8px;
+  padding: 15px;
+  text-align: center;
+}
+.stat-value {
+  font-size: 28px;
+  font-weight: bold;
+  margin: 5px 0;
+  transition: color 0.5s;
+  font-family: Consolas, 'Courier New', monospace;
+}
+.stat-label { color: #9a8660; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+.stat-sub { color: #7a6848; font-size: 12px; margin-top: 4px; font-family: Consolas, 'Courier New', monospace; }
+.progress-bar { background: #2a1c0e; border-radius: 4px; overflow: hidden; height: 20px; margin-top: 8px; border: 1px solid #3a2410; }
+.progress-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease, background 0.5s ease; }
 .cores-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
 .core-item { display: flex; align-items: center; gap: 10px; }
-.core-label { font-size: 13px; font-weight: bold; min-width: 55px; }
-.core-bar { flex: 1; height: 16px; background:#e0e0e0; border-radius:4px; overflow:hidden; }
-.core-fill { height: 100%; border-radius:4px; transition: width 0.5s ease, background 0.5s ease; }
-.core-val { font-size: 12px; min-width: 45px; text-align: right; }
-.nav-links a { color: #3498db; text-decoration: none; margin-right: 15px; }
+.core-label { font-size: 13px; font-weight: bold; min-width: 55px; color: #e8c877; }
+.core-bar { flex: 1; height: 16px; background: #2a1c0e; border-radius: 4px; overflow: hidden; border: 1px solid #3a2410; }
+.core-fill { height: 100%; border-radius: 4px; transition: width 0.5s ease, background 0.5s ease; }
+.core-val { font-size: 12px; min-width: 45px; text-align: right; font-family: Consolas, 'Courier New', monospace; }
+.nav-links a { color: #d9a94a; text-decoration: none; margin-right: 15px; }
 .nav-links a:hover { text-decoration: underline; }
 #chart { width: 100%; height: 200px; display: block; }
 .legend { display: flex; gap: 20px; margin-top: 10px; }
-.legend-item { display: flex; align-items: center; gap: 5px; font-size: 13px; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 13px; color: #cbb98e; }
 .legend-color { width: 14px; height: 14px; border-radius: 2px; }
-.clock { color: #888; font-size: 14px; }
+.clock { color: #9a8660; font-size: 14px; font-family: Consolas, 'Courier New', monospace; }
 .status-line { font-size: 18px; font-weight: bold; margin: 10px 0; }
-footer { margin-top:40px; color:#777; text-align:center; }
-.top-bar { display: flex; justify-content: space-between; align-items: center; }
-.btn-exit { background:#e74c3c; color:white; border:none; padding:8px 20px; border-radius:5px; cursor:pointer; font-size:14px; transition: background 0.2s; }
-.btn-exit:hover { background:#c0392b; }
 </style>
 <script>
 var heartbeatTimer = null;
@@ -717,7 +804,7 @@ function startHeartbeat() {
             if (!alive) return;
             alive = false;
             if (heartbeatTimer) clearInterval(heartbeatTimer);
-            document.body.innerHTML = '<div style="text-align:center; padding-top:100px;">' +
+            document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;">' +
                 '<h2>Сервер остановлен</h2>' +
                 '<p>Вернитесь в консоль и запустите веб-режим снова.</p></div>';
         });
@@ -733,7 +820,7 @@ document.addEventListener('visibilitychange', function() {
 });
 
 function doExit() {
-    document.body.innerHTML = '<div style="text-align:center; padding-top:100px;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
+    document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
     fetch('/shutdown');
 }
 
@@ -793,8 +880,7 @@ async function fetchStats() {
             tempEl.textContent = d.cpu_temp.toFixed(0) + ' °C';
             tempEl.style.color = d.cpu_temp > 80 ? '#e74c3c' : d.cpu_temp > 60 ? '#f39c12' : '#2ecc71';
             document.getElementById('temp-sub').textContent = '';
-			            tempHistory.push(d.cpu_temp);
-
+            tempHistory.push(d.cpu_temp);
         }
         if (d.cpu_temp <= 0) tempHistory.push(null);
         if (tempHistory.length > MAX_HISTORY) tempHistory.shift();
@@ -830,7 +916,7 @@ function drawChart() {
 
     ctx.clearRect(0, 0, w, h);
 
-    ctx.strokeStyle = '#eee';
+    ctx.strokeStyle = '#3a2c1a';
     ctx.lineWidth = 1;
     for (var i = 0; i <= 4; i++) {
         var y = (h / 4) * i;
@@ -840,8 +926,8 @@ function drawChart() {
         ctx.stroke();
     }
 
-    ctx.fillStyle = '#999';
-    ctx.font = '10px Arial';
+    ctx.fillStyle = '#b8a888';
+    ctx.font = '10px Consolas, monospace';
     ctx.textAlign = 'right';
     for (var i = 0; i <= 4; i++) {
         var y = (h / 4) * i;
@@ -850,8 +936,7 @@ function drawChart() {
 
     drawLine(ctx, cpuHistory, w, h, '#3498db', pad);
     drawLine(ctx, ramHistory, w, h, '#e74c3c', pad);
-	    drawLine(ctx, tempHistory, w, h, '#f39c12', pad);
-
+    drawLine(ctx, tempHistory, w, h, '#f39c12', pad);
 }
 
 function drawLine(ctx, data, w, h, color, pad) {
@@ -876,15 +961,16 @@ function drawLine(ctx, data, w, h, color, pad) {
 </head>
 <body>
 <div class="top-bar">
-<h1>📊 Мониторинг реального времени</h1>
-<button class="btn-exit" onclick="doExit()">✖ Выход</button>
+<h1 class="plaque">&#9822; Мониторинг реального времени</h1>
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
 </div>
 <p class="clock" id="clock">Загрузка...</p>
 <div class="status-line" id="overall-status">Состояние системы: —</div>
 
 <div class="nav-links" style="margin-bottom:15px;">
-<a href="/">← Главная</a>
-<a href="/diagnostic">📋 Диагностика</a>
+<a href="/">&#8592; Главная</a>
+<a href="/diagnostic">&#9818; Диагностика</a>
+
 </div>
 
 <div class="card">
@@ -926,7 +1012,6 @@ function drawLine(ctx, data, w, h, color, pad) {
 <div class="legend-item"><div class="legend-color" style="background:#3498db;"></div>CPU %</div>
 <div class="legend-item"><div class="legend-color" style="background:#e74c3c;"></div>RAM %</div>
 <div class="legend-item"><div class="legend-color" style="background:#f39c12;"></div>Температура °C</div>
-
 </div>
 </div>
 
@@ -935,6 +1020,213 @@ function drawLine(ctx, data, w, h, color, pad) {
 startHeartbeat();
 fetchStats();
 setInterval(fetchStats, 1000);
+</script>
+</body>
+</html>`
+
+	_, _ = w.Write([]byte(html))
+}
+
+func baselinePageHandler(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/baseline" {
+		http.NotFound(w, r)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	html := `<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Baseline — Диагностика ПК</title>
+<style>
+` + baseCSS + `
+#diff {
+  background: #120b05;
+  color: #e9dcbb;
+  border: 1px solid #3a2410;
+  padding: 15px;
+  border-radius: 5px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  max-height: 500px;
+  overflow-y: auto;
+}
+button {
+  background: linear-gradient(180deg, #f4d78a, #b8860b);
+  color: #2b1a08;
+  border: 1px solid #8a5a1e;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 9px 22px;
+  font-size: 15px;
+  font-family: Georgia, serif;
+  font-weight: bold;
+  transition: filter 0.2s;
+}
+button:hover { filter: brightness(1.15); }
+.hint { color: #9a8660; font-size: 13px; }
+.nav-links a { color: #d9a94a; text-decoration: none; margin-right: 15px; }
+.nav-links a:hover { text-decoration: underline; }
+</style>
+<script>
+var heartbeatTimer = null;
+var alive = true;
+
+function startHeartbeat() {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    heartbeatTimer = setInterval(function() {
+        if (!alive) return;
+        fetch('/heartbeat').catch(function() {
+            if (!alive) return;
+            alive = false;
+            if (heartbeatTimer) clearInterval(heartbeatTimer);
+            document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;">' +
+                '<h2>Сервер остановлен</h2>' +
+                '<p>Вернитесь в консоль и запустите веб-режим снова.</p></div>';
+        });
+    }, 3000);
+}
+
+function doExit() {
+    document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
+    fetch('/shutdown');
+}
+
+function loadBaseline() {
+    var box = document.getElementById('diff');
+    box.textContent = 'Загрузка...';
+    fetch('/api/baseline')
+        .then(function(r) { return r.text(); })
+        .then(function(text) {
+            box.textContent = text;
+            document.getElementById('updated').textContent =
+                'Обновлено: ' + new Date().toLocaleTimeString();
+        })
+        .catch(function(e) {
+            box.textContent = 'Ошибка загрузки: ' + e;
+        });
+}
+</script>
+</head>
+<body>
+<div class="top-bar">
+<h1 class="plaque">&#9812; Baseline — эталонные показатели</h1>
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
+</div>
+<div class="nav-links" style="margin-bottom:15px;">
+<a href="/">&#8592; Главная</a>
+<a href="/diagnostic">&#9818; Диагностика</a>
+<a href="/monitor">&#9822; Мониторинг</a>
+</div>
+
+<div class="card">
+<p class="hint">На странице показывается отклонение текущих метрик от последнего сохранённого
+снимка-эталона. Снимок создаётся автоматически при скачивании отчёта (кнопки экспорта на
+странице «Диагностика»), а также при сохранении отчёта из консольного меню.</p>
+<p class="hint" id="updated" style="margin-top:6px;"></p>
+<p><button onclick="loadBaseline()">&#8635; Обновить</button></p>
+<div id="diff">Загрузка...</div>
+</div>
+
+<footer><hr><p>Диагностика ПК &copy; 2026</p></footer>
+<script>
+startHeartbeat();
+loadBaseline();
+</script>
+</body>
+</html>`
+
+	_, _ = w.Write([]byte(html))
+}
+
+func aboutPageHandler(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/about" {
+		http.NotFound(w, r)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	html := `<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Справка — Диагностика ПК</title>
+<style>
+` + baseCSS + `
+.about-row { margin-bottom: 14px; }
+.about-row h3 { margin-bottom: 6px; }
+.about-row p { color: #d8c9a4; margin: 4px 0; font-size: 14px; }
+code {
+  background: #120b05;
+  border: 1px solid #3a2410;
+  border-radius: 3px;
+  padding: 2px 6px;
+  color: #e8c877;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 12px;
+}
+.verline { color: #9a8660; font-size: 13px; margin-top: 18px; border-top: 1px solid #3a2410; padding-top: 12px; }
+.nav-links a { color: #d9a94a; text-decoration: none; margin-right: 15px; }
+.nav-links a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="top-bar">
+<h1 class="plaque">&#9817;&#xFE0E; Справка / О программе</h1>
+
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
+</div>
+<div class="nav-links" style="margin-bottom:15px;">
+<a href="/">&#8592; Главная</a>
+</div>
+
+<div class="card">
+<div class="about-row">
+<h3>Назначение</h3>
+<p>Диагностика и мониторинг оборудования организации: сбор сведений об аппаратной части,
+проверка состояния дисков (S.M.A.R.T.), наблюдение за загрузкой процессора, памяти и
+температурой в реальном времени, нагрузочные тесты, сравнение отчётов между прогонами
+и контроль отклонений от эталонного снимка (Baseline).</p>
+</div>
+
+<div class="about-row">
+<h3>Режимы работы</h3>
+<p>Веб-интерфейс (пункт меню «W» в консоли) и консольный режим с полным набором проверок.</p>
+</div>
+
+<div class="about-row">
+<h3>Сбор журнала мониторинга</h3>
+<p>Для накопления истории показателей запустите программу с ключом:
+<code>pc-diagnostic.exe --schedule=60</code> — каждые 60 секунд метрики будут
+дописываться в журнал <code>schedule_log.csv</code>. Сводка по журналу доступна
+на странице «История мониторинга».</p>
+</div>
+
+<div class="about-row">
+<h3>Дополнительные требования</h3>
+<p>Проверка S.M.A.R.T. требует утилиты <code>smartctl</code> (пакет Smartmontools).</p>
+<p>Для показа оборотов вентиляторов и напряжений установите LibreHardwareMonitor,
+запустите его от имени администратора и включите Options &rarr; Enable WMI;
+LibreHardwareMonitor должен оставаться запущенным на время диагностики.</p>
+</div>
+
+<div class="about-row">
+<h3>Замечания о совместимости</h3>
+<p>Веб-интерфейс работает в любом современном браузере независимо от операционной системы.
+Набор диагностических модулей зависит от ОС: часть проверок ориентирована на Windows.</p>
+</div>
+
+<p class="verline">Версия 1.0 &middot; Автор: Шеврыгина О.Е. &middot; Год: 2026</p>
+</div>
+
+<footer><hr><p>Диагностика ПК &copy; 2026</p></footer>
+<script>
+startHeartbeat();
 </script>
 </body>
 </html>`

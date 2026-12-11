@@ -10,7 +10,6 @@ import (
 	"strings"
 )
 
-// GetAutostartInfo — автозагрузка (macOS: LaunchAgents/LaunchDaemons + launchctl list).
 func GetAutostartInfo() string {
 	var b strings.Builder
 	b.WriteString("Автозагрузка (LaunchAgents/LaunchDaemons):\n")

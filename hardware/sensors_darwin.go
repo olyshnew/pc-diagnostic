@@ -9,9 +9,6 @@ import (
 	"strings"
 )
 
-// GetSensorsInfo — вентиляторы и напряжения (macOS).
-// Данные SMC доступны через powermetrics только с правами root —
-// это аналог требования «администратор» для LibreHardwareMonitor на Windows.
 func GetSensorsInfo() string {
 	if os.Geteuid() != 0 {
 		return "Вентиляторы и напряжения: для чтения SMC-датчиков запустите с sudo\n(аналог прав администратора на Windows)"

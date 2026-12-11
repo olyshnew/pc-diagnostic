@@ -13,7 +13,6 @@ import (
 	"time"
 )
 
-// GetTracerouteInfo — трассировка маршрута до 8.8.8.8 (traceroute встроен в macOS).
 func GetTracerouteInfo() string {
 	var b strings.Builder
 	b.WriteString("Traceroute до 8.8.8.8 (до 12 прыжков):\n")
@@ -31,8 +30,6 @@ func GetTracerouteInfo() string {
 	return b.String()
 }
 
-// ---------- Открытые порты ----------
-
 var knownPorts = map[int]string{
 	21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS",
 	80: "HTTP", 110: "POP3", 135: "RPC", 139: "NetBIOS", 143: "IMAP",
@@ -42,7 +39,6 @@ var knownPorts = map[int]string{
 	8080: "HTTP-alt", 9100: "Принтер",
 }
 
-// ScanOpenPorts сканирует стандартные порты на localhost.
 func ScanOpenPorts() string {
 	var ports []int
 	for p := range knownPorts {
@@ -82,10 +78,6 @@ func ScanOpenPorts() string {
 	return b.String()
 }
 
-// ---------- Активные соединения ----------
-
-// GetActiveConnectionsInfo — сводка TCP-соединений (netstat) и список
-// установленных соединений с привязкой к процессам (lsof).
 func GetActiveConnectionsInfo() string {
 	var b strings.Builder
 	b.WriteString("Активные TCP-соединения:\n\n")
@@ -136,9 +128,6 @@ func GetActiveConnectionsInfo() string {
 	return b.String()
 }
 
-// ---------- DNS ----------
-
-// GetDNSInfo — DNS-серверы (scutil --dns) и проверка разрешения доменов.
 func GetDNSInfo() string {
 	var b strings.Builder
 	b.WriteString("DNS-серверы:\n")

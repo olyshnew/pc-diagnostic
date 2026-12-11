@@ -50,7 +50,6 @@ func Info(text string) string      { return Colored(text, ColorBlue) }
 func Cyan(text string) string      { return Colored(text, ColorCyan) }
 func Dim(text string) string       { return Colored(text, ColorDim) }
 
-
 func ColorByPercent(value float64) string {
 	switch {
 	case value > 85:

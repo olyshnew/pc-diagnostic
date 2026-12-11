@@ -28,7 +28,7 @@ func DiagnoseGPU() DiagnosticResult {
 	}
 
 	var sb strings.Builder
-	for i, row := range records[1:] { // пропускаем заголовок
+	for i, row := range records[1:] {
 		name := "Неизвестно"
 		ram := "—"
 		driver := "—"
@@ -36,12 +36,9 @@ func DiagnoseGPU() DiagnosticResult {
 			name = row[0]
 		}
 		if len(row) > 1 && row[1] != "" {
-			//ramMB, _ := parseFloatSafe(row[1])
-			//ram = fmt.Sprintf("%.0f МБ", ramMB)
 			ramBytes, _ := parseFloatSafe(row[1])
-ramMB := ramBytes / 1024 / 1024
-ram = fmt.Sprintf("%.0f МБ", ramMB)
-
+			ramMB := ramBytes / 1024 / 1024
+			ram = fmt.Sprintf("%.0f МБ", ramMB)
 		}
 		if len(row) > 2 && row[2] != "" {
 			driver = row[2]

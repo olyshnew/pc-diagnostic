@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// DiagnoseGPU — информация о видеокарте (macOS: system_profiler SPDisplaysDataType).
 func DiagnoseGPU() DiagnosticResult {
 	result := DiagnosticResult{Name: "Видеокарта (macOS)"}
 

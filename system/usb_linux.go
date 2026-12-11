@@ -9,14 +9,13 @@ import (
 	"strings"
 )
 
-// GetUSBInfo — список USB-устройств (Linux: /sys/bus/usb/devices, резерв lsusb).
 func GetUSBInfo() string {
 	var b strings.Builder
 	entries, _ := filepath.Glob("/sys/bus/usb/devices/*")
 	count := 0
 	for _, dir := range entries {
 		base := filepath.Base(dir)
-		if strings.Contains(base, ":") { // ':1.0' — интерфейсы, пропускаем
+		if strings.Contains(base, ":") {
 			continue
 		}
 		product, vendor, id := sysFile(dir+"/product"), sysFile(dir+"/idVendor"), sysFile(dir+"/idProduct")

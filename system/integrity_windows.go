@@ -56,7 +56,6 @@ func decodeSFCOutput(raw []byte) string {
 	}
 	decoded := string(utf16.Decode(u16))
 
-	// Нормализуем все переносы
 	decoded = strings.ReplaceAll(decoded, "\r\n", "\n")
 	decoded = strings.ReplaceAll(decoded, "\r", "\n")
 
@@ -70,13 +69,11 @@ func decodeSFCOutput(raw []byte) string {
 			continue
 		}
 
-		// Все строки прогресса — запоминаем только последнюю
 		if strings.HasPrefix(line, "Проверка ") && strings.HasSuffix(line, "завершена.") {
 			lastProgress = line
 			continue
 		}
 
-		// Дедуплицируем остальные строки
 		dup := false
 		for _, existing := range result {
 			if existing == line {
@@ -89,7 +86,6 @@ func decodeSFCOutput(raw []byte) string {
 		}
 	}
 
-	// Вставляем последнюю строку прогресса перед финальным результатом
 	if lastProgress != "" {
 		insertAt := len(result)
 		for i, l := range result {

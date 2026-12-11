@@ -8,11 +8,6 @@ import (
 	"strings"
 )
 
-// DiagnoseTemperature — температура CPU (macOS).
-// Прямого публичного датчика, как WMI на Windows, в macOS нет:
-// 1) если установлен osx-cpu-temp (brew install osx-cpu-temp) — читаем его;
-// 2) при запуске с sudo — powermetrics (SMC);
-// 3) иначе — честное сообщение о недоступности.
 func DiagnoseTemperature() DiagnosticResult {
 	result := DiagnosticResult{Name: "Температура (macOS)"}
 

@@ -10,18 +10,15 @@ import (
 	"runtime"
 )
 
-// +build windows
 import (
 	"github.com/go-ole/go-ole"
 	"github.com/go-ole/go-ole/oleutil"
 )
 
-// GetAudioInfo получает информацию о звуковой подсистеме
 func GetAudioInfo() string {
 	var result strings.Builder
 
 	if runtime.GOOS == "linux" {
-		// Метод 1: aplay -l (ALSA)
 		cmd := exec.Command("aplay", "-l")
 		out, err := cmd.Output()
 		if err == nil && len(out) > 0 {
@@ -31,43 +28,39 @@ func GetAudioInfo() string {
 				trimmed := strings.TrimSpace(line)
 				if trimmed != "" {
 					result.WriteString("  " + trimmed + "\n")
+				}
 			}
+			return result.String()
 		}
-		return result.String()
-	}
 
-		// Метод 2: информация из /proc/asound/
 		procInfo, err := getAudioFromProc()
 		if err == nil && procInfo != "" {
 			return procInfo
-	}
+		}
 
 	} else if runtime.GOOS == "windows" {
-		// Методы для Windows
 		devices, err := getAudioViaWMI()
 		if err == nil && len(devices) > 0 {
 			result.WriteString("Звуковые устройства (WMI):\n")
 			for _, device := range devices {
 				result.WriteString("  " + device + "\n")
+			}
+			return result.String()
 		}
-		return result.String()
-	}
 
 		devices, err = getAudioViaPowerShell()
 		if err == nil && len(devices) > 0 {
 			result.WriteString("Звуковые устройства (PowerShell):\n")
 			for _, device := range devices {
 				result.WriteString("  " + device + "\n")
+			}
+			return result.String()
 		}
-		return result.String()
-	}
 	}
 
 	return "Звуковая подсистема: не удалось получить информацию"
 }
 
-// Linux-специфичная функция
-// +build linux
 func getAudioFromProc() (string, error) {
 	var result strings.Builder
 	var hasData bool
@@ -80,15 +73,15 @@ func getAudioFromProc() (string, error) {
 			trimmed := strings.TrimSpace(line)
 			if trimmed != "" {
 				result.WriteString("  " + trimmed + "\n")
-			hasData = true
+				hasData = true
+			}
 		}
-	}
 	}
 
 	pcmData, err := readFileSafely("/proc/asound/pcm")
 	if err == nil {
 		if hasData {
-			result.WriteString("\n") // разделитель между секциями
+			result.WriteString("\n")
 		}
 		result.WriteString("PCM устройства (/proc/asound/pcm):\n")
 		pcmLines := strings.Split(pcmData, "\n")
@@ -96,9 +89,9 @@ func getAudioFromProc() (string, error) {
 			trimmed := strings.TrimSpace(line)
 			if trimmed != "" {
 				result.WriteString("  " + trimmed + "\n")
-			hasData = true
+				hasData = true
+			}
 		}
-	}
 	}
 
 	if !hasData {
@@ -108,8 +101,6 @@ func getAudioFromProc() (string, error) {
 	return result.String(), nil
 }
 
-// Windows-специфичные функции
-// +build windows
 func getAudioViaWMI() ([]string, error) {
 	err := ole.CoInitialize(0)
 	if err != nil {
@@ -156,43 +147,42 @@ func getAudioViaWMI() ([]string, error) {
 		itemRaw, err := oleutil.CallMethod(results, "ItemIndex", i)
 		if err != nil {
 			continue
-	}
-	item := itemRaw.ToIDispatch()
+		}
+		item := itemRaw.ToIDispatch()
 
-	nameRaw, err := oleutil.GetProperty(item, "Name")
-	name := "Неизвестно"
-	if err == nil {
-		name = nameRaw.ToString()
-	}
+		nameRaw, err := oleutil.GetProperty(item, "Name")
+		name := "Неизвестно"
+		if err == nil {
+			name = nameRaw.ToString()
+		}
 
-	manufacturerRaw, err := oleutil.GetProperty(item, "Manufacturer")
-	manufacturer := "Неизвестно"
-	if err == nil {
-		manufacturer = manufacturerRaw.ToString()
-	}
+		manufacturerRaw, err := oleutil.GetProperty(item, "Manufacturer")
+		manufacturer := "Неизвестно"
+		if err == nil {
+			manufacturer = manufacturerRaw.ToString()
+		}
 
-	deviceIDRaw, err := oleutil.GetProperty(item, "DeviceID")
-	deviceID := "Неизвестно"
-	if err == nil {
-		deviceID = deviceIDRaw.ToString()
-	}
+		deviceIDRaw, err := oleutil.GetProperty(item, "DeviceID")
+		deviceID := "Неизвестно"
+		if err == nil {
+			deviceID = deviceIDRaw.ToString()
+		}
 
-	statusRaw, err := oleutil.GetProperty(item, "Status")
-	status := "Неизвестно"
-	if err == nil {
-		status = statusRaw.ToString()
-	}
+		statusRaw, err := oleutil.GetProperty(item, "Status")
+		status := "Неизвестно"
+		if err == nil {
+			status = statusRaw.ToString()
+		}
 
-	devices = append(devices, fmt.Sprintf("%s (%s, ID: %s, Статус: %s)",
-		name, manufacturer, deviceID, status))
+		devices = append(devices, fmt.Sprintf("%s (%s, ID: %s, Статус: %s)",
+			name, manufacturer, deviceID, status))
 
-	item.Release() // явное освобождение ресурсов
+		item.Release()
 	}
 
 	return devices, nil
 }
 
-// +build windows
 func getAudioViaPowerShell() ([]string, error) {
 	cmd := exec.Command("powershell", "-NoProfile", "-Command",
 		`[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; Get-PnpDevice -Class AudioEndpoint | Where-Object {$_.Present -eq $true} | Select-Object -ExpandProperty Name`)
@@ -211,7 +201,6 @@ func getAudioViaPowerShell() ([]string, error) {
 	}
 	return devices, nil
 }
-
 
 func readFileSafely(path string) (string, error) {
 	data, err := os.ReadFile(path)

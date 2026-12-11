@@ -4,41 +4,65 @@ package system
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
-	"strings"
 	"runtime"
-)
+	"strings"
 
-// +build windows
-import (
 	"github.com/go-ole/go-ole"
 	"github.com/go-ole/go-ole/oleutil"
 )
 
-// GetMainboardInfo получает информацию о материнской плате
+func getDMISysfsField(name string) string {
+	data, err := os.ReadFile("/sys/class/dmi/id/" + name)
+	if err != nil {
+		return ""
+	}
+	line := strings.TrimSpace(string(data))
+	if line == "Unknown" || line == "To Be Filled By O.E.M." || line == "System Product Name" {
+		return ""
+	}
+	return line
+}
+
 func GetMainboardInfo() string {
 	var result strings.Builder
 
 	if runtime.GOOS == "linux" {
-		cmd := exec.Command("dmidecode", "-t", "2")
-		output, err := cmd.Output()
-		if err != nil {
-			return "Материнская плата: не удалось получить информацию (dmidecode)"
-	}
-		result.WriteString("Информация о материнской плате (dmidecode):\n")
-		result.WriteString(string(output))
-		return result.String()
-	} else if runtime.GOOS == "windows" {
-		mbInfo, err := getMainboardViaWMI()
-		if err == nil && mbInfo != "" {
-			return mbInfo
+		vendor := getDMISysfsField("board_vendor")
+		product := getDMISysfsField("board_name")
+		version := getDMISysfsField("board_version")
+
+		if vendor != "" || product != "" {
+			result.WriteString("Информация о материнской плате (sysfs):\n")
+			if vendor != "" {
+				result.WriteString(fmt.Sprintf("  Производитель: %s\n", vendor))
+			}
+			if product != "" {
+				result.WriteString(fmt.Sprintf("  Модель: %s\n", product))
+			}
+			if version != "" {
+				result.WriteString(fmt.Sprintf("  Версия: %s\n", version))
+			}
+			return result.String()
 		}
+
+		cmdOut, cmdErr := exec.Command("dmidecode", "-t", "2").Output()
+		if cmdErr != nil {
+			return "Материнская плата: не удалось получить информацию (sysfs пуст, dmidecode требует sudo)"
+		}
+		result.WriteString("Информация о материнской плате (dmidecode):\n")
+		result.WriteString(string(cmdOut))
+		return result.String()
 	}
 
+	mbInfo, err := getMainboardViaWMI()
+	if err == nil && mbInfo != "" {
+		return mbInfo
+	}
 	return "Материнская плата: не удалось получить информацию"
 }
 
-// +build windows
 func getMainboardViaWMI() (string, error) {
 	err := ole.CoInitialize(0)
 	if err != nil {
@@ -89,7 +113,6 @@ func getMainboardViaWMI() (string, error) {
 			continue
 		}
 		item := itemRaw.ToIDispatch()
-		defer item.Release() // явное освобождение ресурсов
 
 		manufacturerRaw, err := oleutil.GetProperty(item, "Manufacturer")
 		manufacturer := "Неизвестно"
@@ -114,6 +137,8 @@ func getMainboardViaWMI() (string, error) {
 		if err == nil {
 			version = versionRaw.ToString()
 		}
+
+		item.Release()
 
 		mbInfo = append(mbInfo, fmt.Sprintf("  Производитель: %s", manufacturer))
 		mbInfo = append(mbInfo, fmt.Sprintf("  Модель: %s", product))

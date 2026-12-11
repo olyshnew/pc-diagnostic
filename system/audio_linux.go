@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-// GetAudioInfo — звуковые устройства (Linux: /proc/asound/cards, резерв aplay -l).
 func GetAudioInfo() string {
 	data, err := os.ReadFile("/proc/asound/cards")
 	if err == nil && strings.TrimSpace(string(data)) != "" {

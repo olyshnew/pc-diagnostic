@@ -13,14 +13,38 @@ import (
 	"github.com/shirou/gopsutil/v3/mem"
 	"golang.org/x/term"
 
-	"pc-diagnostic/utils"
 	"pc-diagnostic/thresholds"
+	"pc-diagnostic/utils"
 )
 
-// StartMonitoring запускает цикл опроса датчиков
+const histLen = 60
+
+var (
+	histRAM   []float64
+	histSwap  []float64
+	histCPU   []float64
+	histCores [][]float64
+)
+
+func push(hist []float64, v float64) []float64 {
+	hist = append(hist, v)
+	if len(hist) > histLen {
+		hist = hist[len(hist)-histLen:]
+	}
+	return hist
+}
+
+func termRows() int {
+	_, h, err := term.GetSize(int(os.Stdin.Fd()))
+	if err != nil || h == 0 {
+		return 30
+	}
+	return h
+}
+
 func StartMonitoring() {
 	utils.Println(utils.Info("Режим МОНИТОРИНГА реального времени."))
-	utils.Println(utils.Dim("Нажмите Enter для выхода и возврата в главное меню."))
+	utils.Println(utils.Dim("Нажмите Enter для выхода и возврат в главное меню."))
 	utils.Println("")
 
 	oldState, err := term.MakeRaw(int(os.Stdin.Fd()))
@@ -30,36 +54,60 @@ func StartMonitoring() {
 	}
 	defer term.Restore(int(os.Stdin.Fd()), oldState)
 
-	ticker := time.NewTicker(1 * time.Second)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ticker.C:
-			printDashboard()
-
-			if isEnterPressed() {
-				utils.Println("")
-				utils.Println(utils.Warning("Остановка мониторинга..."))
+	renderStop := make(chan struct{})
+	renderDone := make(chan struct{})
+	go func() {
+		defer close(renderDone)
+		ticker := time.NewTicker(1 * time.Second)
+		defer ticker.Stop()
+		printDashboard()
+		for {
+			select {
+			case <-ticker.C:
+				printDashboard()
+			case <-renderStop:
 				return
 			}
 		}
+	}()
+
+	buf := make([]byte, 1)
+	for {
+		n, err := os.Stdin.Read(buf)
+		if err != nil {
+			break
+		}
+		if n > 0 && (buf[0] == '\r' || buf[0] == '\n') {
+			break
+		}
 	}
+
+	close(renderStop)
+	<-renderDone
+
+	utils.Println("")
+	utils.Println(utils.Warning("Остановка мониторинга..."))
 }
 
-// printDashboard собирает метрики и отрисовывает их
 func printDashboard() {
 	clearScreen()
 
-	// --- ПАМЯТЬ ---
+	rows := termRows()
+	fullLayout := rows >= 40
+
 	vm, _ := mem.VirtualMemory()
 	swap, _ := mem.SwapMemory()
 
+	histRAM = push(histRAM, vm.UsedPercent)
+
 	utils.Println(utils.Header("=== ИСПОЛЬЗОВАНИЕ ПАМЯТИ ==="))
-	ramData := []float64{vm.UsedPercent}
-	fmt.Println(asciigraph.Plot(ramData,
+	ramH := 3
+	if fullLayout {
+		ramH = 4
+	}
+	fmt.Println(asciigraph.Plot(histRAM,
 		asciigraph.Caption("RAM Usage (%)"),
-		asciigraph.Height(8),
+		asciigraph.Height(ramH),
 		asciigraph.SeriesColors(asciigraph.Red),
 	))
 	utils.Printf("Использовано: %s | Всего: %.1f GB",
@@ -68,23 +116,32 @@ func printDashboard() {
 	utils.Println("")
 
 	if swap.Total > 0 {
-		swapData := []float64{swap.UsedPercent}
-		fmt.Println(asciigraph.Plot(swapData,
-			asciigraph.Caption("Swap Usage (%)"),
-			asciigraph.Height(4),
-			asciigraph.SeriesColors(asciigraph.Yellow),
-		))
+		histSwap = push(histSwap, swap.UsedPercent)
+		if fullLayout {
+			fmt.Println(asciigraph.Plot(histSwap,
+				asciigraph.Caption("Swap Usage (%)"),
+				asciigraph.Height(3),
+				asciigraph.Width(20),
+			))
+		}
 		utils.Printf("Файл подкачки: %s", utils.ColorByPercent(swap.UsedPercent))
 		utils.Println("")
 	}
 
-	// --- ПРОЦЕССОР ---
 	cpuPercents, err := cpu.Percent(0, true)
 	if err == nil && len(cpuPercents) > 0 {
+		if len(histCores) != len(cpuPercents) {
+			histCores = make([][]float64, len(cpuPercents))
+		}
 		utils.Println(utils.Header("=== ЗАГРУЗКА CPU ПО ЯДРАМ ==="))
+		coreH := 2
+		if fullLayout {
+			coreH = 3
+		}
 		for i, p := range cpuPercents {
-			graph := asciigraph.Plot([]float64{p},
-				asciigraph.Height(5),
+			histCores[i] = push(histCores[i], p)
+			graph := asciigraph.Plot(histCores[i],
+				asciigraph.Height(coreH),
 				asciigraph.Width(20),
 				asciigraph.Caption(fmt.Sprintf("CPU %d", i+1)),
 			)
@@ -95,13 +152,16 @@ func printDashboard() {
 
 	totalCpu, _ := cpu.Percent(0, false)
 	if len(totalCpu) > 0 {
+		histCPU = push(histCPU, totalCpu[0])
 		utils.Printf("Общая загрузка CPU: %s", utils.ColorByPercent(totalCpu[0]))
 		utils.Println("")
 	}
 
-	// --- ТЕМПЕРАТУРА ---
-	temp := getCPUTempWindows()
-	if temp > 0 {
+	tempMu.Lock()
+	temp, haveTemp := cachedTemp, tempInitialized
+	tempMu.Unlock()
+
+	if haveTemp && temp > 0 {
 		utils.Printf("Температура CPU: %s", utils.ColorByTemp(temp))
 		utils.Println("")
 	} else {
@@ -109,7 +169,6 @@ func printDashboard() {
 		utils.Println("")
 	}
 
-	// --- СТАТУС СИСТЕМЫ ---
 	stRAM := thresholds.ForRAM(vm.UsedPercent)
 
 	stCPU := thresholds.StatusUnknown
@@ -125,13 +184,9 @@ func printDashboard() {
 		statusColored(stCPU), statusColored(stRAM), statusColored(stTemp), statusColored(overall))
 	utils.Println("")
 
-
-	// Подсказка внизу
-	utils.Println(utils.Header(strings.Repeat("=", 40)))
 	utils.Println(utils.Bold("[Enter]") + utils.Dim(" - Выход в меню"))
 }
 
-// clearScreen очищает экран консоли
 func clearScreen() {
 	switch runtime.GOOS {
 	case "windows":
@@ -141,21 +196,6 @@ func clearScreen() {
 	default:
 		fmt.Print("\033[H\033[2J")
 	}
-}
-
-// isEnterPressed проверяет, была ли нажата клавиша Enter (неблокирующее чтение)
-// В raw-режиме Enter = \r (0x0D) на Windows и Linux
-func isEnterPressed() bool {
-	buffer := make([]byte, 1)
-
-	os.Stdin.SetReadDeadline(time.Now())
-	n, err := os.Stdin.Read(buffer)
-
-	if n > 0 && err == nil {
-		// \r = 0x0D — Enter в raw-режиме
-		return buffer[0] == '\r' || buffer[0] == '\n'
-	}
-	return false
 }
 
 func getCPUTempWindows() float64 {
@@ -169,15 +209,13 @@ func getCPUTempWindows() float64 {
 	if outStr == "" {
 		return 0
 	}
-	// Значение в десятых долях Кельвина
 	var tempK float64
 	if _, err := fmt.Sscanf(outStr, "%f", &tempK); err != nil {
 		return 0
 	}
 	return tempK/10 - 273.15
 }
-// statusColored возвращает статус, окрашенный ANSI-цветом
-// (зелёный/жёлтый/красный/серый — как ColorByPercent и ColorByTemp).
+
 func statusColored(s thresholds.Status) string {
 	colors := map[thresholds.Status]string{
 		thresholds.StatusNormal:   "\033[32m",
@@ -187,4 +225,3 @@ func statusColored(s thresholds.Status) string {
 	}
 	return colors[s] + string(s) + "\033[0m"
 }
-

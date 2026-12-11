@@ -8,7 +8,6 @@ import (
 	"strings"
 )
 
-// sysFile — чтение sysfs-файла без ошибок: пустая строка при недоступности.
 func sysFile(path string) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -28,7 +27,6 @@ func orDash(s string) string {
 	return s
 }
 
-// GetMainboardInfo — материнская плата и BIOS/UEFI (Linux, /sys/class/dmi/id).
 func GetMainboardInfo() string {
 	var b strings.Builder
 	vendor := sysFile("/sys/class/dmi/id/board_vendor")

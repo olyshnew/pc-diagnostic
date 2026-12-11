@@ -1,14 +1,12 @@
 package report
 
 import (
-	//"fmt"
 	"strings"
 	"time"
 
 	"pc-diagnostic/hardware"
 )
 
-// BuildFromHardware строит секции из результатов hardware.RunDiagnostics()
 func BuildFromHardware(results []hardware.DiagnosticResult) Report {
 	r := Report{
 		Title: "Отчёт диагностики ПК",
@@ -27,7 +25,6 @@ func BuildFromHardware(results []hardware.DiagnosticResult) Report {
 	return r
 }
 
-// AddText добавляет текстовый блок (например, из system.Get*Info())
 func (r *Report) AddText(title, text string) {
 	r.Sections = append(r.Sections, Section{
 		Title: title,
@@ -35,8 +32,6 @@ func (r *Report) AddText(title, text string) {
 	})
 }
 
-// parseTextBlock превращает текст в пары «метка: значение».
-// Строки без «:» сохраняются как безымянные строки значения.
 func parseTextBlock(text string) []Row {
 	var rows []Row
 	for _, line := range strings.Split(text, "\n") {

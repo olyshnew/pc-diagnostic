@@ -8,12 +8,6 @@ import (
 	"strings"
 )
 
-// GetSensorsInfo собирает скорости вентиляторов и напряжения на компонентах.
-// Источник — WMI-интерфейс LibreHardwareMonitor (резерв: OpenHardwareMonitor).
-//
-// Условия работы: LibreHardwareMonitor запущен от имени администратора,
-// в нём включено Options → Enable WMI, и он остаётся открытым
-// на время диагностики.
 func GetSensorsInfo() string {
 	if runtime.GOOS != "windows" {
 		return "Вентиляторы и напряжения: доступно только на Windows"
@@ -72,20 +66,18 @@ type sensorReading struct {
 	value float64
 }
 
-// querySensorsOnce опрашивает оба известных пространства имён
-// и возвращает прочитанные сенсоры и имя сработавшего пространства.
 func querySensorsOnce() (fans []sensorReading, volts []sensorReading, namespace string) {
 	namespaces := []string{"root/LibreHardwareMonitor", "root/OpenHardwareMonitor"}
 
 	for _, ns := range namespaces {
 		out, err := runSensorsPS(ns)
 		if err != nil {
-			continue // пространства имён нет — пробуем следующее
+			continue
 		}
 
 		trimmed := strings.TrimSpace(out)
 		if trimmed == "" || trimmed == "[]" {
-			continue // пространство есть, но подходящих сенсоров нет
+			continue
 		}
 
 		var raw []lhmSensor
@@ -98,8 +90,6 @@ func querySensorsOnce() (fans []sensorReading, volts []sensorReading, namespace 
 			case "Fan":
 				fans = append(fans, sensorReading{name: s.Name, value: s.Value})
 			case "Voltage":
-				// нулевые каналы напряжения — почти всегда неиспользуемые
-				// разъёмы материнской платы, не захламляем отчёт
 				if s.Value != 0 {
 					volts = append(volts, sensorReading{name: s.Name, value: s.Value})
 				}
@@ -111,9 +101,6 @@ func querySensorsOnce() (fans []sensorReading, volts []sensorReading, namespace 
 	return nil, nil, ""
 }
 
-// runSensorsPS делает один WMI-запрос через PowerShell.
-// $ErrorActionPreference='Stop' превращает отсутствие пространства имён
-// в ошибку, которую querySensorsOnce перехватывает и переключается на резерв.
 func runSensorsPS(namespace string) (string, error) {
 	ps := `$ErrorActionPreference = 'Stop'; ` +
 		`$s = Get-CimInstance -Namespace ` + namespace + ` -ClassName Sensor | ` +

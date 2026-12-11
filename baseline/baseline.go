@@ -1,8 +1,3 @@
-// Package baseline — структурный снимок ключевых показателей системы
-// и сравнение прогонов: свободная RAM, температура CPU, открытые порты,
-// автозагрузка. Снимок хранится в baseline.json (корень проекта) и копией
-// в архив отчёта, поэтому дельты доступны и между любыми двумя архивами
-// (консольный пункт [9], веб-страница «Архивы»).
 package baseline
 
 import (
@@ -24,7 +19,6 @@ import (
 
 const lastFile = "baseline.json"
 
-// Snapshot — снимок ключевых метрик прогона.
 type Snapshot struct {
 	Time       string   `json:"time"`
 	RamFreeGB  float64  `json:"ram_free_gb"`
@@ -36,14 +30,9 @@ type Snapshot struct {
 	Autostart  []string `json:"autostart"`
 }
 
-// Take собирает текущий снимок. RAM и температура берутся из monitor.GetStats
-// (тот же источник, что в веб-мониторинге), порты сканируются самостоятельно,
-// автозагрузка читается из реестра через reg query.
 func Take() Snapshot {
 	s := Snapshot{Time: time.Now().Format("2006-01-02 15:04:05")}
 
-	// Поля структуры monitor.Stats читаем через map, чтобы не зависеть
-	// от имён полей структуры (паттерн как в web.statsHandler).
 	if data, err := json.Marshal(monitor.GetStats()); err == nil {
 		var m map[string]interface{}
 		if err := json.Unmarshal(data, &m); err == nil {
@@ -67,9 +56,6 @@ func Take() Snapshot {
 	return s
 }
 
-// ---------- Хранение ----------
-
-// SaveLast перезаписывает baseline.json — снимок «последнего прогона».
 func SaveLast(s Snapshot) {
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
@@ -78,7 +64,6 @@ func SaveLast(s Snapshot) {
 	_ = os.WriteFile(lastFile, data, 0644)
 }
 
-// SaveToDir копирует снимок в архивную папку (рядом с отчётом).
 func SaveToDir(s Snapshot, dir string) {
 	if dir == "" {
 		return
@@ -92,7 +77,6 @@ func SaveToDir(s Snapshot, dir string) {
 	}
 }
 
-// LoadLast читает последний снимок из baseline.json.
 func LoadLast() (Snapshot, bool) {
 	return loadFrom(lastFile)
 }
@@ -109,9 +93,6 @@ func loadFrom(path string) (Snapshot, bool) {
 	return s, true
 }
 
-// ---------- Сравнение ----------
-
-// CompareText возвращает структурные дельты двух снимков открытым текстом.
 func CompareText(old, new Snapshot) string {
 	var b strings.Builder
 
@@ -128,7 +109,6 @@ func CompareText(old, new Snapshot) string {
 	fmt.Fprintf(&b, "Swap (используется): %.2f → %.2f ГБ  (%+.2f)\n",
 		old.SwapUsedGB, new.SwapUsedGB, new.SwapUsedGB-old.SwapUsedGB)
 
-	// Температура: сравниваем только если оба датчика вернули данные.
 	switch {
 	case old.CpuTempC > 0 && new.CpuTempC > 0:
 		fmt.Fprintf(&b, "CPU (температура):   %.0f → %.0f °C  (%+.0f)\n",
@@ -179,7 +159,6 @@ func CompareText(old, new Snapshot) string {
 		fmt.Fprintf(&b, "  изменений нет (%d записей)\n", len(new.Autostart))
 	}
 
-	// Итоговый вердикт по значимым изменениям.
 	fmt.Fprintln(&b)
 	switch {
 	case added > 0:
@@ -194,7 +173,6 @@ func CompareText(old, new Snapshot) string {
 	return b.String()
 }
 
-// CompareDirs сравнивает baseline.json из двух архивных папок.
 func CompareDirs(oldDir, newDir string) string {
 	o, okO := loadFrom(filepath.Join(oldDir, "baseline.json"))
 	n, okN := loadFrom(filepath.Join(newDir, "baseline.json"))
@@ -209,9 +187,6 @@ func CompareDirs(oldDir, newDir string) string {
 	return CompareText(o, n)
 }
 
-// Run — полный цикл для момента сохранения отчёта: снимок → сравнение
-// с предыдущим → печать дельты в консоль → сохранение нового снимка
-// (в baseline.json и копией в архив). Вызывается из main.go.
 func Run(archiveDir string) {
 	newSnap := Take()
 
@@ -226,8 +201,6 @@ func Run(archiveDir string) {
 	SaveToDir(newSnap, archiveDir)
 }
 
-// printColored печатает дельту с раскраской: [!] красным, [+] зелёным,
-// [-] жёлтым.
 func printColored(text string) {
 	for _, line := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
 		switch {
@@ -243,16 +216,11 @@ func printColored(text string) {
 	}
 }
 
-// ---------- Сбор данных ----------
-
-// portList — сканируемый набор портов. Список фиксирован: дельты корректны,
-// только если между прогонами сканируется один и тот же набор.
 var portList = []int{
 	21, 22, 23, 25, 53, 80, 110, 135, 139, 143, 443, 445,
 	993, 995, 1433, 1723, 3306, 3389, 5432, 5900, 6379, 8080, 8443, 27017,
 }
 
-// portNames — короткие названия для дельты (только добавленные порты).
 func portName(p int) string {
 	names := map[int]string{
 		21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS",
@@ -268,7 +236,6 @@ func portName(p int) string {
 	return ""
 }
 
-// scanPorts проверяет стандартные порты на localhost конкурентно.
 func scanPorts() []int {
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -291,8 +258,6 @@ func scanPorts() []int {
 	return open
 }
 
-// readAutostart читает записи автозагрузки из реестра (HKCU и HKLM, ключ Run)
-// через reg query. На Linux возвращает пустой список.
 func readAutostart() []string {
 	if runtime.GOOS != "windows" {
 		return nil
@@ -304,13 +269,12 @@ func readAutostart() []string {
 		`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`,
 		`HKLM\Software\Microsoft\Windows\CurrentVersion\Run`,
 	} {
-		res, err := exec.Command("reg", "query", key).Output()
+		res, err := exec.Command("reg query", key).Output()
 		if err != nil {
-			continue // ключа может не быть — это нормально
+			continue
 		}
 		for _, line := range strings.Split(string(res), "\n") {
 			line = strings.TrimSpace(line)
-			// Формат строки reg query: "Имя    REG_SZ    значение"
 			if !strings.Contains(line, "REG_SZ") && !strings.Contains(line, "REG_EXPAND_SZ") {
 				continue
 			}
@@ -328,7 +292,6 @@ func readAutostart() []string {
 	return out
 }
 
-// toSet / toStrSet — вспомогательные множества для сравнения.
 func toSet(nums []int) map[int]bool {
 	m := make(map[int]bool, len(nums))
 	for _, n := range nums {

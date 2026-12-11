@@ -15,10 +15,9 @@ type procRow struct {
 	name string
 	pid  int32
 	cpu  float64
-	mem  float64 // МБ
+	mem  float64
 }
 
-// GetTopProcessesInfo — топ-10 процессов по накопленному CPU и по RAM.
 func GetProcessesInfo() string {
 	procs, err := process.Processes()
 	if err != nil {
@@ -36,7 +35,6 @@ func GetProcessesInfo() string {
 			continue
 		}
 		rows = append(rows, procRow{name, p.Pid, t.Total(), float64(mi.RSS) / 1024 / 1024})
-
 	}
 
 	byCPU := append([]procRow(nil), rows...)
@@ -56,7 +54,6 @@ func GetProcessesInfo() string {
 	return b.String()
 }
 
-// GetServicesInfo — сводка по службам systemd + упавшие юниты.
 func GetServicesInfo() string {
 	out, err := exec.Command("systemctl", "list-units", "--type=service", "--no-pager", "--all").Output()
 	if err != nil {
@@ -83,7 +80,6 @@ func GetServicesInfo() string {
 	return b.String()
 }
 
-// GetUpdatesInfo — установленные обновления/пакеты ОС (dpkg или rpm).
 func GetUpdatesInfo() string {
 	var lines []string
 	if _, err := exec.LookPath("dpkg-query"); err == nil {

@@ -9,13 +9,11 @@ import (
 	"runtime"
 )
 
-// +build windows
 import (
 	"github.com/go-ole/go-ole"
 	"github.com/go-ole/go-ole/oleutil"
 )
 
-// GetDiskInfo получает информацию о дисках и разделах
 func GetDiskInfo() string {
 	var result strings.Builder
 
@@ -24,18 +22,16 @@ func GetDiskInfo() string {
 		output, err := cmd.Output()
 		if err != nil {
 			return "Диски: не удалось получить информацию (lsblk)"
-	}
+		}
 		result.WriteString("Информация о дисках (lsblk):\n")
 		result.WriteString(string(output))
 		return result.String()
 	} else if runtime.GOOS == "windows" {
-		// Метод 1: WMI для дисков
 		diskInfo, err := getDiskViaWMI()
 		if err == nil && diskInfo != "" {
 			return diskInfo
 		}
 
-		// Резервный метод: через PowerShell
 		psInfo, err := getDiskViaPowerShell()
 		if err == nil && psInfo != "" {
 			return psInfo
@@ -45,7 +41,6 @@ func GetDiskInfo() string {
 	return "Диски: не удалось получить информацию"
 }
 
-// +build windows
 func getDiskViaWMI() (string, error) {
 	err := ole.CoInitialize(0)
 	if err != nil {
@@ -96,7 +91,7 @@ func getDiskViaWMI() (string, error) {
 			continue
 		}
 		item := itemRaw.ToIDispatch()
-		defer item.Release() // явное освобождение ресурсов
+		defer item.Release()
 
 		nameRaw, err := oleutil.GetProperty(item, "Name")
 		name := "Неизвестно"
@@ -108,19 +103,19 @@ func getDiskViaWMI() (string, error) {
 		size := "Неизвестно"
 		if err == nil {
 			size = sizeRaw.ToString()
-	}
+		}
 
 		deviceIDRaw, err := oleutil.GetProperty(item, "DeviceID")
 		deviceID := "Неизвестно"
 		if err == nil {
 			deviceID = deviceIDRaw.ToString()
-	}
+		}
 
 		modelRaw, err := oleutil.GetProperty(item, "Model")
 		model := "Неизвестно"
 		if err == nil {
 			model = modelRaw.ToString()
-	}
+		}
 
 		disks = append(disks, fmt.Sprintf("  %s (%s, ID: %s, Модель: %s)",
 			name, size, deviceID, model))
@@ -129,7 +124,6 @@ func getDiskViaWMI() (string, error) {
 	return strings.Join(disks, "\n"), nil
 }
 
-// +build windows
 func getDiskViaPowerShell() (string, error) {
 	cmd := exec.Command("powershell", "-Command",
 		"Get-Disk | Select-Object Number,Size,FriendlyName | Format-List")

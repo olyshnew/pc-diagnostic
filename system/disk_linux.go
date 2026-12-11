@@ -7,8 +7,6 @@ import (
 	"strings"
 )
 
-// GetDiskInfo — расширенная информация о дисках (Linux: lsblk + df).
-// Имя функции сверить с disk_windows.go после переименования.
 func GetDiskInfo() string {
 	out, err := exec.Command("lsblk", "-o", "NAME,SIZE,TYPE,FSTYPE,MOUNTPOINT,MODEL").Output()
 	if err != nil {

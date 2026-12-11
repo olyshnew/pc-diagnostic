@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// GetDriversInfo — загруженные расширения ядра (macOS: аналог драйверов).
 func GetDriversInfo() string {
 	if out, err := exec.Command("kextstat").Output(); err == nil && strings.TrimSpace(string(out)) != "" {
 		return "Загруженные расширения ядра (kextstat):\n" + strings.TrimSpace(string(out))

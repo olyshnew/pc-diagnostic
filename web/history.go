@@ -6,14 +6,11 @@ import (
 	"pc-diagnostic/history"
 )
 
-// apiHistoryHandler отдаёт сводку по журналу мониторинга открытым текстом.
 func apiHistoryHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	_, _ = w.Write([]byte(history.SummaryText()))
 }
 
-// historyPageHandler — страница «История мониторинга»: сводка по
-// schedule_log.csv за весь период наблюдения.
 func historyPageHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
@@ -23,20 +20,33 @@ func historyPageHandler(w http.ResponseWriter, r *http.Request) {
 <meta charset="UTF-8">
 <title>История мониторинга — Диагностика ПК</title>
 <style>
-body { font-family: Arial, sans-serif; background:#f5f7fa; color:#333; padding: 20px; max-width: 900px; margin: 0 auto; }
-h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
-.card { background:white; border-radius:8px; padding:20px; margin-bottom:20px; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
-#summary { background:#2c3e50; color:#ecf0f1; padding:15px; border-radius:5px; white-space:pre-wrap; word-wrap:break-word; font-family: monospace; font-size:13px; }
-.warn-line { color:#f39c12; }
-.crit-line { color:#ff7675; }
-.ok-line { color:#55efc4; }
-.hint { color:#777; font-size:13px; }
-.nav-links a { color: #3498db; text-decoration: none; margin-right: 15px; }
+` + baseCSS + `
+#summary {
+  background: #120b05;
+  color: #e9dcbb;
+  border: 1px solid #3a2410;
+  padding: 15px;
+  border-radius: 5px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 13px;
+}
+.warn-line { color: #f39c12; }
+.crit-line { color: #ff7675; }
+.ok-line { color: #55efc4; }
+.hint { color: #9a8660; font-size: 13px; }
+.nav-links a { color: #d9a94a; text-decoration: none; margin-right: 15px; }
 .nav-links a:hover { text-decoration: underline; }
-.top-bar { display: flex; justify-content: space-between; align-items: center; }
-.btn-exit { background:#e74c3c; color:white; border:none; padding:8px 20px; border-radius:5px; cursor:pointer; font-size:14px; transition: background 0.2s; }
-.btn-exit:hover { background:#c0392b; }
-footer { margin-top:40px; color:#777; text-align:center; }
+code {
+  background: #120b05;
+  border: 1px solid #3a2410;
+  border-radius: 3px;
+  padding: 2px 6px;
+  color: #e8c877;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 12px;
+}
 </style>
 <script>
 var heartbeatTimer = null;
@@ -50,7 +60,7 @@ function startHeartbeat() {
             if (!alive) return;
             alive = false;
             if (heartbeatTimer) clearInterval(heartbeatTimer);
-            document.body.innerHTML = '<div style="text-align:center; padding-top:100px;">' +
+            document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;">' +
                 '<h2>Сервер остановлен</h2>' +
                 '<p>Вернитесь в консоль и запустите веб-режим снова.</p></div>';
         });
@@ -58,11 +68,10 @@ function startHeartbeat() {
 }
 
 function doExit() {
-    document.body.innerHTML = '<div style="text-align:center; padding-top:100px;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
+    document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
     fetch('/shutdown');
 }
 
-// Подсветка оценочной строки: критично — красным, предупреждение — жёлтым, норма — зелёным.
 function renderSummary(text) {
     var el = document.getElementById('summary');
     el.innerHTML = '';
@@ -91,12 +100,12 @@ function loadHistory() {
 </head>
 <body>
 <div class="top-bar">
-<h1>📈 История мониторинга</h1>
-<button class="btn-exit" onclick="doExit()">✖ Выход</button>
+<h1 class="plaque">&#9822; История мониторинга</h1>
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
 </div>
 <div class="nav-links" style="margin-bottom:15px;">
-<a href="/">← Главная</a>
-<a href="/monitor">📊 Мониторинг</a>
+<a href="/">&#8592; Главная</a>
+<a href="/monitor">&#9822; Мониторинг</a>
 </div>
 
 <div class="card">

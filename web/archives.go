@@ -9,7 +9,6 @@ import (
 	"pc-diagnostic/baseline"
 )
 
-// apiArchivesHandler отдаёт список архивных папок (JSON).
 func apiArchivesHandler(w http.ResponseWriter, r *http.Request) {
 	dirs := archive.List()
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
@@ -23,9 +22,6 @@ func apiArchivesHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprint(w, "]}")
 }
 
-// apiArchivesCompareHandler возвращает diff двух архивов открытым текстом.
-// Имена валидируются по фактическому списку архивов — путь за пределы
-// logs/ подставить невозможно.
 func apiArchivesCompareHandler(w http.ResponseWriter, r *http.Request) {
 	lookup := map[string]bool{}
 	for _, d := range archive.List() {
@@ -39,7 +35,7 @@ func apiArchivesCompareHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	text := archive.CompareText(
 		filepath.Join("logs", a),
 		filepath.Join("logs", b),
@@ -48,12 +44,8 @@ func apiArchivesCompareHandler(w http.ResponseWriter, r *http.Request) {
 		filepath.Join("logs", b),
 	)
 	_, _ = w.Write([]byte(text))
-
-
 }
 
-// archivesPageHandler — страница «Архивы»: список прогонов и
-// построчное сравнение двух выбранных.
 func archivesPageHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
@@ -63,27 +55,52 @@ func archivesPageHandler(w http.ResponseWriter, r *http.Request) {
 <meta charset="UTF-8">
 <title>Архивы — Диагностика ПК</title>
 <style>
-body { font-family: Arial, sans-serif; background:#f5f7fa; color:#333; padding: 20px; max-width: 1000px; margin: 0 auto; }
-h1 { color: #2c3e50; border-bottom: 2px solid #3498db; padding-bottom: 10px; }
-.card { background:white; border-radius:8px; padding:20px; margin-bottom:20px; box-shadow:0 2px 5px rgba(0,0,0,0.1); }
-select, button { font-size: 15px; padding: 8px; border-radius: 5px; border: 1px solid #ccc; }
-button { background:#3498db; color:white; border:none; cursor:pointer; padding: 8px 20px; transition: background 0.2s; }
-button:hover { background:#2980b9; }
-button:disabled { background:#95a5a6; cursor: wait; }
+` + baseCSS + `
+select {
+  padding: 8px;
+  border-radius: 5px;
+  border: 1px solid #8a5a1e;
+  background: #120b05;
+  color: #f5ead6;
+  font-size: 15px;
+  font-family: Georgia, serif;
+}
+button {
+  background: linear-gradient(180deg, #f4d78a, #b8860b);
+  color: #2b1a08;
+  border: 1px solid #8a5a1e;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 9px 22px;
+  font-size: 15px;
+  font-family: Georgia, serif;
+  font-weight: bold;
+  transition: filter 0.2s;
+}
+button:hover { filter: brightness(1.15); }
+button:disabled { opacity: 0.45; cursor: wait; filter: none; }
 .row { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
-.row label { font-weight: bold; }
-#diff { background:#2c3e50; color:#ecf0f1; padding:15px; border-radius:5px; white-space:pre-wrap; word-wrap:break-word; font-family: monospace; font-size:13px; max-height: 500px; overflow-y: auto; display:none; }
-.diff-line { display:block; }
-.minus { color:#ff7675; }
-.plus { color:#55efc4; }
-.nav-links a { color: #3498db; text-decoration: none; margin-right: 15px; }
+.row label { font-weight: bold; color: #e8c877; }
+#diff {
+  background: #120b05;
+  color: #e9dcbb;
+  border: 1px solid #3a2410;
+  padding: 15px;
+  border-radius: 5px;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 13px;
+  max-height: 500px;
+  overflow-y: auto;
+  display: none;
+}
+.diff-line { display: block; }
+.minus { color: #ff7675; }
+.plus { color: #55efc4; }
+.warn { color: #f39c12; }
+.nav-links a { color: #d9a94a; text-decoration: none; margin-right: 15px; }
 .nav-links a:hover { text-decoration: underline; }
-.top-bar { display: flex; justify-content: space-between; align-items: center; }
-.btn-exit { background:#e74c3c; color:white; border:none; padding:8px 20px; border-radius:5px; cursor:pointer; font-size:14px; transition: background 0.2s; }
-.btn-exit:hover { background:#c0392b; }
-footer { margin-top:40px; color:#777; text-align:center; }
-.warn { color:#f39c12; }
-
 </style>
 <script>
 var heartbeatTimer = null;
@@ -97,7 +114,7 @@ function startHeartbeat() {
             if (!alive) return;
             alive = false;
             if (heartbeatTimer) clearInterval(heartbeatTimer);
-            document.body.innerHTML = '<div style="text-align:center; padding-top:100px;">' +
+            document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;">' +
                 '<h2>Сервер остановлен</h2>' +
                 '<p>Вернитесь в консоль и запустите веб-режим снова.</p></div>';
         });
@@ -105,7 +122,7 @@ function startHeartbeat() {
 }
 
 function doExit() {
-    document.body.innerHTML = '<div style="text-align:center; padding-top:100px;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
+    document.body.innerHTML = '<div style="text-align:center; padding-top:100px; color:#f5ead6;"><h2>Сервер останавливается...</h2><p>Можно закрыть вкладку.</p></div>';
     fetch('/shutdown');
 }
 
@@ -166,7 +183,6 @@ function compare() {
         });
 }
 
-// Раскраска строк diff: минус — красным, плюс — зелёным.
 function renderDiff(text) {
     var el = document.getElementById('diff');
     el.style.display = 'block';
@@ -176,7 +192,7 @@ function renderDiff(text) {
         var div = document.createElement('span');
         div.className = 'diff-line';
         var l = lines[i];
-               if (l.indexOf('- ') === 0) div.className += ' minus';
+        if (l.indexOf('- ') === 0) div.className += ' minus';
         else if (l.indexOf('+ ') === 0) div.className += ' plus';
         else if (l.indexOf('[!]') === 0) div.className += ' minus';
         else if (l.indexOf('[+]') === 0) div.className += ' plus';
@@ -190,16 +206,16 @@ function renderDiff(text) {
 </head>
 <body>
 <div class="top-bar">
-<h1>🗂️ Архивы отчётов</h1>
-<button class="btn-exit" onclick="doExit()">✖ Выход</button>
+<h1 class="plaque">&#9823; Архивы отчётов</h1>
+<button class="btn-exit" onclick="doExit()">&#10006; Выход</button>
 </div>
 <div class="nav-links" style="margin-bottom:15px;">
-<a href="/">← Главная</a>
-<a href="/diagnostic">📋 Диагностика</a>
+<a href="/">&#8592; Главная</a>
+<a href="/diagnostic">&#9818; Диагностика</a>
 </div>
 
 <div class="card">
-<p id="hint">Загрузка списка...</p>
+<p id="hint" style="color:#9a8660;">Загрузка списка...</p>
 <div class="row">
     <label>Старый архив:</label>
     <select id="sel-a" style="min-width:220px;"></select>

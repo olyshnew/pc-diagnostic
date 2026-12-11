@@ -10,8 +10,6 @@ import (
 	"strings"
 )
 
-// GetSensorsInfo — вентиляторы и напряжения (Linux: /sys/class/hwmon, lm-sensors).
-// Имя функции сверить с sensors_windows.go после переименования.
 func GetSensorsInfo() string {
 	dirs, _ := filepath.Glob("/sys/class/hwmon/hwmon*")
 	var b strings.Builder
@@ -45,7 +43,6 @@ func GetSensorsInfo() string {
 	return b.String()
 }
 
-// hwmonFile — чтение одного файла hwmon: пустая строка при недоступности.
 func hwmonFile(dir, name string) string {
 	data, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {

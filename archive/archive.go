@@ -1,7 +1,3 @@
-// Package archive — версионирование отчётов.
-// Каждый сохранённый отчёт попадает в logs/ГГГГ-ММ-ДД_ЧЧ-ММ-СС/:
-// копия отчёта, снимок журнала schedule_log.csv и manifest.json
-// с метаданными прогона. Плюс построчное сравнение двух архивов.
 package archive
 
 import (
@@ -22,9 +18,6 @@ type manifest struct {
 	Files    []string `json:"files"`
 }
 
-// Save сохраняет копию отчёта в папку logs/<timestamp>/.
-// reportData — содержимое отчёта, ext — расширение (txt, json, csv, html).
-// Возвращает путь к созданной папке.
 func Save(reportData []byte, ext string) (string, error) {
 	name := time.Now().Format("2006-01-02_15-04-05")
 	dir := filepath.Join("logs", name)
@@ -40,8 +33,6 @@ func Save(reportData []byte, ext string) (string, error) {
 	}
 	files = append(files, "diagnostic_report."+ext)
 
-	// Снимок журнала мониторинга на момент прогона: дельта между
-	// двумя архивами покажет, как менялись метрики между прогонами.
 	if raw, err := os.ReadFile("schedule_log.csv"); err == nil {
 		lg := filepath.Join(dir, "schedule_log.csv")
 		if err := os.WriteFile(lg, raw, 0o644); err != nil {
@@ -63,12 +54,10 @@ func Save(reportData []byte, ext string) (string, error) {
 	return dir, nil
 }
 
-// List возвращает список имён архивных папок (отсортирован по времени,
-// имя папки само по себе — это timestamp).
 func List() []string {
 	entries, err := os.ReadDir("logs")
 	if err != nil {
-		return nil // папки ещё нет — архивов нет
+		return nil
 	}
 	var dirs []string
 	for _, e := range entries {
@@ -80,17 +69,10 @@ func List() []string {
 	return dirs
 }
 
-// Compare сравнивает два архива построчно и печатает различия
-// для отчёта и журнала. Первый аргумент — «старый» архив,
-// второй — «новый»: минус означает старую строку, плюс — новую.
-//****
-// Compare печатает построчные различия двух архивов в консоль.
 func Compare(oldDir, newDir string) {
 	fmt.Print(CompareText(oldDir, newDir))
 }
 
-// CompareText возвращает текст сравнения двух архивов строкой.
-// Используется и консолью, и веб-интерфейсом.
 func CompareText(oldDir, newDir string) string {
 	var b strings.Builder
 	b.WriteString(compareFileText(oldDir, newDir, "diagnostic_report.txt"))
@@ -136,7 +118,6 @@ func compareFileText(oldDir, newDir, name string) string {
 	return b.String()
 }
 
-//***
 func readLines(dir, name string) ([]string, bool) {
 	raw, err := os.ReadFile(filepath.Join(dir, name))
 	if err != nil {
@@ -144,21 +125,17 @@ func readLines(dir, name string) ([]string, bool) {
 	}
 	s := strings.TrimSpace(string(raw))
 	if s == "" {
-		return nil, true // файл есть, но пустой
+		return nil, true
 	}
 	return strings.Split(s, "\n"), true
 }
 
-// diffLines — построчный diff через наибольшую общую подпоследовательность.
-// Ограничение: суммарно до 6000 строк (иначе файл сравнивается целиком
-// как заменённый) — защита от квадратичного роста памяти.
 func diffLines(a, b []string) []string {
 	if len(a)+len(b) > 6000 {
 		return []string{"  [!] Файлы слишком большие для построчного сравнения"}
 	}
 
 	n, m := len(a), len(b)
-	// lcs[i][j] — длина наибольшей общей подпоследовательности a[i:], b[j:].
 	lcs := make([][]int, n+1)
 	for i := range lcs {
 		lcs[i] = make([]int, m+1)

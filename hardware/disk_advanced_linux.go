@@ -14,7 +14,6 @@ import (
 	"time"
 )
 
-// deviceIsSSD — определение SSD по /sys/block/<dev>/queue/rotational (0 = SSD).
 func deviceIsSSD(dev string) bool {
 	candidates := []string{dev}
 	trimmed := dev
@@ -38,7 +37,6 @@ func deviceIsSSD(dev string) bool {
 	return false
 }
 
-// physicalDisks — список физических дисков (без loop/ram/zram/dm).
 func physicalDisks() []string {
 	var out []string
 	entries, _ := filepath.Glob("/sys/block/*")
@@ -53,7 +51,6 @@ func physicalDisks() []string {
 	return out
 }
 
-// mountedDevices — «устройство -> точка монтирования» из /proc/mounts.
 func mountedDevices() map[string]string {
 	m := map[string]string{}
 	data, err := os.ReadFile("/proc/mounts")
@@ -69,9 +66,6 @@ func mountedDevices() map[string]string {
 	return m
 }
 
-// CheckFileSystemInfo — проверка файловой системы в режиме только чтения
-// (Linux-аналог chkdsk /scan). Смонтированные разделы пропускаются:
-// fsck работающего диска небезопасен. Полная проверка требует прав root.
 func CheckFileSystemInfo() string {
 	var b strings.Builder
 	fmt.Fprintln(&b, "Проверка файловой системы (fsck -n, только чтение):")
@@ -82,8 +76,6 @@ func CheckFileSystemInfo() string {
 		return b.String()
 	}
 
-	// Составляем список разделов подкачки (swap) — их проверять не нужно:
-	// это не файловая система с данными, а область для выгрузки памяти.
 	swapDevs := map[string]bool{}
 	if data, err := os.ReadFile("/proc/swaps"); err == nil {
 		for _, line := range strings.Split(string(data), "\n") {
@@ -98,7 +90,6 @@ func CheckFileSystemInfo() string {
 	checked := 0
 	for _, name := range physicalDisks() {
 		dev := "/dev/" + name
-		// swap и смонтированные разделы пропускаем
 		if swapDevs[dev] {
 			continue
 		}
@@ -119,8 +110,6 @@ func CheckFileSystemInfo() string {
 	return b.String()
 }
 
-
-// GetSSDWearInfo — объём записи за жизнь (TBW) и Percentage Used через smartctl.
 func GetSSDWearInfo() string {
 	smartPath, err := exec.LookPath("smartctl")
 	if err != nil {
@@ -185,7 +174,6 @@ func GetSSDWearInfo() string {
 	return b.String()
 }
 
-// numField — извлечение числового поля из JSON smartctl.
 func numField(doc map[string]interface{}, key string) (float64, bool) {
 	v, ok := doc[key]
 	if !ok {
@@ -203,8 +191,6 @@ func numField(doc map[string]interface{}, key string) (float64, bool) {
 	return 0, false
 }
 
-// AnalyzeFragmentation — анализ фрагментации через e4defrag -c (ext4),
-// SSD пропускаются.
 func AnalyzeFragmentation() string {
 	mounts := mountedDevices()
 	var b strings.Builder
@@ -241,7 +227,6 @@ func AnalyzeFragmentation() string {
 	return b.String()
 }
 
-// BenchmarkDiskRandom — тест случайного доступа блоками 4 КБ (чистый Go).
 func BenchmarkDiskRandom() string {
 	dir := os.TempDir()
 	if wd, err := os.Getwd(); err == nil {

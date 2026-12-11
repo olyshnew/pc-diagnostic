@@ -2,7 +2,6 @@ package hardware
 
 import "sync"
 
-// RunDiagnostics запускает все диагностики оборудования параллельно через горутины
 func RunDiagnostics() []DiagnosticResult {
 	collectors := []func() DiagnosticResult{
 		DiagnoseDisk,
@@ -10,7 +9,7 @@ func RunDiagnostics() []DiagnosticResult {
 		DiagnoseNetwork,
 		GetCPUInfo,
 		DiagnoseGPU,
-		DiagnoseTemperature,
+	DiagnoseTemperature,
 	}
 
 	results := make([]DiagnosticResult, len(collectors))
@@ -27,4 +26,3 @@ func RunDiagnostics() []DiagnosticResult {
 	wg.Wait()
 	return results
 }
-

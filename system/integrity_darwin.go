@@ -7,8 +7,6 @@ import (
 	"strings"
 )
 
-// CheckSystemIntegrity — проверка целостности системных компонентов (macOS).
-// Прямого аналога sfc /scannow нет: системные файлы защищает SIP.
 func CheckSystemIntegrity() string {
 	var b strings.Builder
 	b.WriteString("Проверка целостности системы (macOS):\n")

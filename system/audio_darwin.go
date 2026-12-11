@@ -7,7 +7,6 @@ import (
 	"strings"
 )
 
-// GetAudioInfo — звуковые устройства (macOS: system_profiler SPAudioDataType).
 func GetAudioInfo() string {
 	out, err := exec.Command("system_profiler", "SPAudioDataType").Output()
 	if err != nil {

@@ -1,5 +1,3 @@
-// Package history — просмотр журнала мониторинга schedule_log.csv
-// в виде сводки за весь период наблюдения.
 package history
 
 import (
@@ -18,14 +16,11 @@ type row struct {
 	ram    float64
 	temp   float64
 	swap   float64
-	status string // status_overall
+	status string
 }
 
 const logFile = "schedule_log.csv"
 
-// SummaryText возвращает сводку по журналу строкой. Журнал может
-// отсутствовать или быть пустым — это нормальный случай, не ошибка.
-// Используется и консолью, и веб-интерфейсом.
 func SummaryText() string {
 	if _, err := os.Stat(logFile); os.IsNotExist(err) {
 		return "[i] Журнал ещё не создан. Запустите сбор: pc-diagnostic.exe --schedule=60\n"
@@ -49,12 +44,10 @@ func SummaryText() string {
 			return fmt.Sprintf("[!] Ошибка чтения журнала: %v\n", err)
 		}
 		if i == 0 {
-			continue // заголовок
+			continue
 		}
-		// Формат: time,cpu_total_pct,ram_used_pct,ram_used_gb,ram_total_gb,
-		//         swap_used_pct,cpu_temp,status_cpu,status_ram,status_temp,status_overall
 		if len(rec) < 11 {
-			continue // неполная строка — пропускаем
+			continue
 		}
 		rr := row{status: strings.TrimSpace(rec[10])}
 		if rr.t, err = time.Parse("2006-01-02T15:04:05", strings.TrimSpace(rec[0])); err != nil {
@@ -71,7 +64,6 @@ func SummaryText() string {
 		return "[i] Журнал пуст (нет ни одной записи).\n"
 	}
 
-	// Накопители.
 	var cpuSum, ramSum, tempSum float64
 	var cpuMax, ramMax, tempMax float64
 	warnings, criticals := 0, 0
@@ -118,7 +110,6 @@ func SummaryText() string {
 	fmt.Fprintf(&b, "Статусы: Critical %d, Warning %d, Normal %d\n",
 		criticals, warnings, len(rows)-warnings-criticals)
 
-	// Вывод-оценка по счётчикам.
 	switch {
 	case criticals > 0:
 		fmt.Fprintln(&b)
@@ -133,7 +124,6 @@ func SummaryText() string {
 	return b.String()
 }
 
-// Print печатает сводку по журналу в консоль.
 func Print() {
 	fmt.Print(SummaryText())
 }

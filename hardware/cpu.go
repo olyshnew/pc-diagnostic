@@ -5,7 +5,6 @@ import (
 	"runtime"
 )
 
-// GetCPUInfo получает информацию о процессоре
 func GetCPUInfo() DiagnosticResult {
 	result := DiagnosticResult{
 		Name: "Процессор",
